@@ -144,6 +144,8 @@ O `status` devolvido é o **efetivo** (PR-04). Uma campanha aprovada como `Sched
 
 ### Aplicações satélites (US-07.5)
 
+O guia para o time do PDV (credencial, token, fluxo da venda, erros, novas tentativas e homologação) está em [`docs/integracao-pdv.md`](docs/integracao-pdv.md). Esta seção e as seguintes resumem as rotas.
+
 PDV, e-commerce e app usam credencial própria, separada do login de usuário:
 
 1. `POST /api/v1/satellite/token` com `{ "clientId": "...", "clientSecret": "..." }` devolve `accessToken` (60 min), `tokenType` `Bearer` e `scopes`.
