@@ -94,7 +94,7 @@ dotnet tool restore                              # instala o dotnet-ef definido 
 dotnet run --project src/VoucherCampaigns.Api    # sobe a API em http://localhost:5026
 ```
 
-Sem nenhuma configuração extra, a API usa **SQLite** (`src/VoucherCampaigns.Api/vouchercampaigns.db`) e aplica as migrações pendentes na inicialização. Rotas de verificação:
+O `.env` fica na raiz do repositório (a pasta do `VoucherCampaigns.slnx`); a API não lê `.env` de nenhuma outra pasta. Sem nenhuma configuração extra, em `Development` a API usa **SQLite** (`src/VoucherCampaigns.Api/vouchercampaigns.db`) e aplica as migrações pendentes na inicialização. Rotas de verificação:
 
 - `GET /health`: estado da aplicação e do banco.
 - `GET /api/v1/system/status`: provider ativo, teste de conexão e migrações aplicadas; só o administrador (spec `GH-066`, D-8). O `/health` segue anônimo.
@@ -208,14 +208,23 @@ A troca é apenas configuracional. Copie `.env.example` para `.env` na raiz do r
 
 ```dotenv
 Database__Provider=Postgres
-Database__ConnectionString="Host=localhost;Port=5432;Database=vouchercampaigns;Username=postgres;Password=postgres"
+Database__ConnectionString="Host=localhost;Port=5433;Database=vouchercampaigns;Username=postgres;Password=postgres"
 ```
 
-Ordem de precedência: variáveis de ambiente reais > `.env` > `appsettings.json`. Valores aceitos em `Database__Provider`: `Sqlite` e `Postgres`; uma configuração inválida impede a inicialização.
+Ordem de precedência: variáveis de ambiente reais > `.env` > `appsettings.Development.json` > `appsettings.json`. Valores aceitos em `Database__Provider`: `Sqlite` e `Postgres`; uma configuração inválida impede a inicialização.
+
+### Fora de Development (homologação e produção)
+
+Spec `docs/specs/completed/GH-071-superficie-http-e-deploy.md`.
+
+- **Banco obrigatório:** o SQLite padrão existe só no `appsettings.Development.json`. Sem `Database__Provider` e `Database__ConnectionString`, a API não sobe.
+- **Migração é um passo do deploy:** a API não aplica migrações na subida. Antes de subir a versão nova, rode `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run --rm --env-file <arquivo> <imagem> --migrate`), com as mesmas variáveis da API. Ele aplica as migrações, faz a carga inicial de `users` quando a tabela está vazia e encerra.
+- **Imagem:** `docker build -t vouchercampaigns-api .` gera a imagem, que roda na porta `8080` com um usuário sem privilégio. O `.dockerignore` deixa `.env`, bancos SQLite, testes e docs fora do contexto do build.
+- O `.env` não é lido fora de `Development`; use variáveis de ambiente.
 
 ### PostgreSQL local com Docker
 
-O `docker-compose.yml` da raiz sobe um PostgreSQL 17 com o banco `vouchercampaigns` (usuário e senha `postgres`), na porta 5432:
+O `docker-compose.yml` da raiz sobe um PostgreSQL 17 com o banco `vouchercampaigns` (usuário e senha `postgres`), na porta **5433**, só em `127.0.0.1` (não fica exposto na rede nem disputa a porta com um PostgreSQL instalado). Quem já tinha o contêiner na 5432 precisa recriá-lo com `docker compose up -d`:
 
 ```bash
 docker compose up -d       # sobe o banco
@@ -228,7 +237,7 @@ Depois, use as linhas de PostgreSQL do `.env.example` no seu `.env` e rode a API
 Para rodar os testes de integração nesse PostgreSQL em vez do SQLite (cada teste cria e apaga um banco `vc_tests_*`):
 
 ```bash
-TEST_POSTGRES_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres" dotnet test
+TEST_POSTGRES_CONNECTION="Host=localhost;Port=5433;Username=postgres;Password=postgres" dotnet test
 ```
 
 **Supabase:** como ele é um PostgreSQL gerenciado, basta trocar a `Database__ConnectionString` pela do painel do projeto (conexão direta ou *Session pooler*, com `SSL Mode=Require`). As mesmas migrações são usadas.
@@ -257,7 +266,7 @@ O DDL do EF Core é específico de cada banco, por isso toda migração é gerad
 sh scripts/add-migration.sh NomeDaMigracao
 ```
 
-Faça o commit dos arquivos gerados nos dois projetos `Infrastructure.Migrations.*`. Elas são aplicadas automaticamente no próximo start da API.
+Faça o commit dos arquivos gerados nos dois projetos `Infrastructure.Migrations.*`. Em `Development` elas são aplicadas no próximo start da API; nos outros ambientes, pelo `--migrate` do deploy.
 
 ---
 

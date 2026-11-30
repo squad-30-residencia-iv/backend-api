@@ -8,13 +8,16 @@
 
 - **Sprint:** Sprint 1
 - **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`): cadastro por rede, vínculo no rascunho e teto do lote na submissão. Ainda **não emite** voucher na virada da vigência; o motor do PDV segue automático. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: job de emissão do lote, fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
-- **Última atualização:** 2026-11-23 (GH-072 na `staging` local).
+- **Última atualização:** 2026-11-30 (issue #71, superfície HTTP e deploy: fatia 3 da fila da auditoria).
 - **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. A spec `GH-023-base-motor-e-decisoes.md` continua em `completed/`, mas o corpo ainda diz Draft e descreve a `CampaignCondition` removida; vale a nota do topo e a spec `GH-023-reconciliar-condicoes-e-corrigir-main.md`. O modelo de condições em vigor é o da US-01.4.
 
 ---
 
 ## 🚧 Tarefas em Andamento
 
+- [x] [SQUAD-2] Issue #71, superfície HTTP e deploy (fatia 3 da fila da auditoria alinhada em 2026-11-30): spec `completed/GH-071-superficie-http-e-deploy.md`. SEC-19, SEC-17, ARQ-02, ARQ-03 e o resto da SEC-21.
+- [ ] [SQUAD-2] Avisar o squad (issue #71, fatia 3): o PostgreSQL do `docker compose` foi para `127.0.0.1:5433` (recriar o contêiner com `docker compose up -d`, trocar a porta no `.env` e no `TEST_POSTGRES_CONNECTION`); o `.env` só é lido da raiz do repositório (pasta do `VoucherCampaigns.slnx`); fora de `Development` a API exige `Database__Provider` e `Database__ConnectionString` e não migra na subida.
+- [ ] [SQUAD-2] Deploy (quando houver pipeline): rodar `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run <imagem> --migrate`) antes de subir a versão nova. Fora desta fatia: SEC-13 (`AllowedHosts`) e SEC-12 (HSTS e `ForwardedHeaders`), que dependem do domínio e do proxy reais, e SEC-14, que depende do PO.
 - [x] [SQUAD-2] Issue #77 (tags de campanha, parte do backend): spec `completed/GH-077-tags-de-campanha.md`. A escolha entre lista fechada e texto livre ainda depende do PO (PA-1); a spec segue a lista fechada por rede.
 - [ ] [SQUAD-2] Avisar o frontend (issue #77): cadastro em `/api/v1/campaign-tags` (administrador), `PUT /campaigns/{id}/tags` (até 5, em qualquer status), `tags` no `CampaignResponse` e o filtro `GET /campaigns?tagId=`.
 - [x] [SQUAD-2] Issue #75 (público restrito no portal, parte do backend): spec `completed/GH-075-publico-restrito-no-portal.md`.
@@ -94,6 +97,12 @@
 
 ## ✅ Últimas Entregas Concluídas
 
+- **Issue #71: superfície HTTP e deploy (2026-11-30).** Spec `completed/GH-071-superficie-http-e-deploy.md`, fatia 3 da fila da auditoria.
+  - **SEC-19:** o PostgreSQL do `docker compose` publica só em `127.0.0.1:5433`.
+  - **SEC-17:** `.dockerignore` novo. O `Dockerfile` restaura numa camada só com os projetos, copia só `src/` e roda com o usuário sem privilégio da imagem (`$APP_UID`).
+  - **ARQ-02:** migração automática só em `Development`. Nos outros ambientes, `--migrate` aplica as migrações e encerra.
+  - **ARQ-03:** o SQLite padrão saiu do `appsettings.json` para o `appsettings.Development.json`. Fora de `Development`, a API não sobe sem banco configurado.
+  - **SEC-21 (resto):** sem `Env.TraversePath()`; só o `.env` da raiz do repositório (`LocalEnvFile`), nunca o de uma pasta acima dela.
 - **Issue #77: tags de campanha, parte do backend (2026-11-26).** Spec `completed/GH-077-tags-de-campanha.md`.
   - **Cadastro por rede:** `GET/POST /api/v1/campaign-tags`, `PUT/DELETE /{id}` (o `DELETE` inativa). Nome de 1 a 40 caracteres, único na rede sem diferenciar maiúsculas. Escrita do administrador; leitura de analista e gestor.
   - **Na campanha:** `PUT /campaigns/{id}/tags`, até 5, **em qualquer status** (a tag só agrupa). A tag inativada continua aparecendo com `isActive: false` e não pode ser aplicada de novo.
@@ -200,7 +209,8 @@
 - **Sem refresh token:** o token expira em 60 min; refresh entra com a projeção local de usuários.
 - **Aplicações satélites (US-07.5):** client credentials com JWT de audiência própria e esquema `Satellite`. O token de usuário não abre rota de satélite, e vice-versa. Aplicação inativada vale até o token expirar (sem revogação nesta fase).
 - **Auditoria:** append-only pela trava do `AppDbContext` (`IAppendOnly`). Sem FK para a campanha, para o registro sobreviver a ela e apontar também para voucher.
-- **Banco local:** PostgreSQL 17 via `docker compose up -d`. O SQLite continua como padrão sem `.env`, para quem não tem Docker.
+- **Banco local:** PostgreSQL 17 via `docker compose up -d`, em `127.0.0.1:5433` (GH-071, SEC-19). O SQLite continua como padrão de `Development` sem `.env`, para quem não tem Docker.
+- **Migração e banco fora de Development (GH-071, 2026-11-30):** a API só migra na subida em `Development`; nos outros ambientes o deploy roda `--migrate` antes. Fora de `Development` não há banco padrão: sem `Database__Provider` e `Database__ConnectionString` a API não sobe.
 - **Supabase:** é PostgreSQL gerenciado; a troca é só de connection string (conexão direta ou Session pooler, `SSL Mode=Require`).
 - **Modelo de dados:** baseado em `requisitos.md` e nas telas de criação de campanha do frontend, porque o DER da issue #4 não está no repositório. Escopo da campanha em `campaign_scopes`: sem região e sem loja = rede inteira.
 - **Nomes `snake_case`:** convenção própria em `Persistence/SnakeCaseNaming.cs`, sem pacote novo. Os `CHECK`s usam esses nomes e funcionam em SQLite e PostgreSQL (o de benefício usa `CAST(... AS REAL)` porque o SQLite grava decimal como texto).

@@ -13,7 +13,7 @@ public class ApiFactory : WebApplicationFactory<Program>
 {
     /// <summary>
     /// Connection string de um PostgreSQL (sem o nome do banco) para rodar a suíte nele, ex.:
-    /// TEST_POSTGRES_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres".
+    /// TEST_POSTGRES_CONNECTION="Host=localhost;Port=5433;Username=postgres;Password=postgres" (o PostgreSQL do docker-compose).
     /// Sem a variável, os testes usam SQLite.
     /// </summary>
     public const string PostgresVariable = "TEST_POSTGRES_CONNECTION";

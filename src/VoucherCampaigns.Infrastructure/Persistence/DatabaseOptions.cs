@@ -40,6 +40,14 @@ public record DatabaseOptions
 
     public void Validate()
     {
+        // Sem padrão fora de Development (spec GH-071; ARQ-03): o SQLite local só existe no appsettings.Development.json.
+        if (string.IsNullOrWhiteSpace(Provider))
+        {
+            throw new InvalidOperationException(
+                $"Configuração ausente: '{SectionName}:{nameof(Provider)}'. Defina Database__Provider (Sqlite ou Postgres) " +
+                "e Database__ConnectionString.");
+        }
+
         ResolveProvider();
 
         if (string.IsNullOrWhiteSpace(ConnectionString))

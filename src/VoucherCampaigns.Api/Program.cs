@@ -1,6 +1,7 @@
 using DotNetEnv;
 using Microsoft.Net.Http.Headers;
 using VoucherCampaigns.Api.Authentication;
+using VoucherCampaigns.Api.Configuration;
 using VoucherCampaigns.Api.Cors;
 using VoucherCampaigns.Api.Errors;
 using VoucherCampaigns.Api.Vouchers;
@@ -18,16 +19,25 @@ using VoucherCampaigns.Infrastructure.Authentication;
 using VoucherCampaigns.Infrastructure.Persistence;
 
 // O .env é conveniência local (spec GH-066, D-7; SEC-21): só em Development, sem sobrescrever variáveis já definidas.
-// Fora de Development a configuração vem só do ambiente e dos appsettings.
+// Só o .env da raiz do repositório, a pasta do VoucherCampaigns.slnx (spec GH-071, D-7): o TraversePath carregava o
+// primeiro .env que achasse subindo pelas pastas, inclusive fora do repositório. Fora de Development a configuração vem
+// só do ambiente e dos appsettings.
 var environmentName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
     ?? Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");
 
-if (string.Equals(environmentName, Environments.Development, StringComparison.OrdinalIgnoreCase))
+if (string.Equals(environmentName, Environments.Development, StringComparison.OrdinalIgnoreCase)
+    && LocalEnvFile.Find(Directory.GetCurrentDirectory()) is { } envFile)
 {
-    Env.NoClobber().TraversePath().Load();
+    Env.NoClobber().Load(envFile);
 }
 
-var builder = WebApplication.CreateBuilder(args);
+// `--migrate` aplica as migrações e encerra (spec GH-071, D-1): é o passo do deploy fora de Development.
+// Sai dos argumentos antes do host, que leria o resto da linha de comando como configuração.
+const string MigrateArgument = "--migrate";
+var migrateOnly = args.Contains(MigrateArgument, StringComparer.OrdinalIgnoreCase);
+var hostArgs = args.Where(argument => !string.Equals(argument, MigrateArgument, StringComparison.OrdinalIgnoreCase)).ToArray();
+
+var builder = WebApplication.CreateBuilder(hostArgs);
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ApiProblems.Validation);
@@ -78,9 +88,22 @@ if (!app.Environment.IsDevelopment()
 app.Services.GetRequiredService<LoginRateLimitOptions>();
 app.Services.GetRequiredService<SatelliteAuthOptions>();
 app.Services.GetRequiredService<VoucherOptions>();
+// Sem banco configurado a API não sobe (spec GH-071, D-2; ARQ-03): antes a migração do boot validava isso por acaso.
+app.Services.GetRequiredService<DatabaseOptions>();
 var portalCors = app.Services.GetRequiredService<PortalCorsOptions>();
 
-await app.Services.MigrateDatabaseAsync();
+if (migrateOnly)
+{
+    await app.Services.MigrateDatabaseAsync();
+    app.Logger.LogInformation("Migrações aplicadas no ambiente {Environment}.", app.Environment.EnvironmentName);
+    return;
+}
+
+// Migração automática só em Development (spec GH-071; ARQ-02). Nos outros ambientes o deploy roda `--migrate` antes.
+if (app.Environment.IsDevelopment())
+{
+    await app.Services.MigrateDatabaseAsync();
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
