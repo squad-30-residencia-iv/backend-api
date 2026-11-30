@@ -130,6 +130,9 @@ public interface IConcessionRepository
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
-    /// <summary>Falso quando a transação já existe na rede (índice único): outro pedido idêntico chegou antes.</summary>
+    /// <summary>
+    /// Falso quando a transação já existe na rede (índice único): outro pedido idêntico chegou antes. Nesse caso o que
+    /// estava pendente sai do contexto (spec GH-071, QUA-02), e a próxima gravação leva só o que for adicionado depois.
+    /// </summary>
     Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
 }
