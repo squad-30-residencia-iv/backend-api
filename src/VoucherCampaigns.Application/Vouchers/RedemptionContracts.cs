@@ -144,7 +144,10 @@ public interface IRedemptionRepository
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
-    /// <summary>Falso quando a transação já tem resgate na rede (índice único): outro pedido chegou antes.</summary>
+    /// <summary>
+    /// Falso quando a transação já tem resgate na rede (índice único): outro pedido chegou antes. Nesse caso o que estava
+    /// pendente sai do contexto (spec GH-071, QUA-02), e a próxima gravação leva só o que for adicionado depois.
+    /// </summary>
     Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
 }
 
