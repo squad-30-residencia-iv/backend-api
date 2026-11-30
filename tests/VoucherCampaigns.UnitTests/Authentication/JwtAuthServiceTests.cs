@@ -17,14 +17,15 @@ public class JwtAuthServiceTests
             new LoginRequest("analista@empresa.com", "Senha123"), CancellationToken.None);
 
         Assert.NotNull(response);
-        Assert.Equal(3600, response.ExpiresIn);
-        Assert.Equal(JwtAuthService.SuccessMessage, response.Message);
+        Assert.Equal(3600, response.Response.ExpiresIn);
+        Assert.Equal(JwtAuthService.SuccessMessage, response.Response.Message);
 
         var token = new JsonWebToken(response.Token);
         var user = _options.MockUsers[0];
 
         Assert.Equal(user.UserId, token.Subject);
-        Assert.Equal(user.Name, response.Profile!.Name);
+        Assert.Equal(user.Name, response.Response.Profile!.Name);
+        Assert.True(Guid.TryParse(token.GetClaim(JwtRegisteredClaimNames.Jti).Value, out _));
         Assert.False(token.TryGetClaim("name", out _));
         Assert.Equal(Roles.Analista, token.GetClaim(AuthClaimTypes.Role).Value);
         Assert.Equal(user.NetworkId, token.GetClaim(AuthClaimTypes.NetworkId).Value);
@@ -49,7 +50,7 @@ public class JwtAuthServiceTests
 
         Assert.NotNull(response);
         var token = new JsonWebToken(response.Token);
-        Assert.Equal("Admin Plataforma", response.Profile!.Name);
+        Assert.Equal("Admin Plataforma", response.Response.Profile!.Name);
         Assert.Equal(Roles.Administrador, token.GetClaim(AuthClaimTypes.Role).Value);
         Assert.False(token.TryGetClaim(AuthClaimTypes.NetworkId, out _));
     }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using VoucherCampaigns.Infrastructure.Persistence;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using VoucherCampaigns.Api.Authentication;
 using VoucherCampaigns.Application.Authentication;
 using VoucherCampaigns.Infrastructure.Authentication;
 using VoucherCampaigns.Infrastructure.Persistence.Seed;
@@ -29,9 +30,15 @@ public static class TestAuth
         var response = await client.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(email, Password));
         response.EnsureSuccessStatusCode();
 
-        var token = await response.Content.ReadFromJsonAsync<TokenResponse>();
+        return ReadSessionCookie(response);
+    }
 
-        return token!.Token;
+    public static string ReadSessionCookie(HttpResponseMessage response)
+    {
+        var header = response.Headers.GetValues("Set-Cookie")
+            .Single(value => value.StartsWith($"{SessionCookie.Name}=", StringComparison.Ordinal));
+        var pair = header.Split(';', 2)[0];
+        return Uri.UnescapeDataString(pair[(SessionCookie.Name.Length + 1)..]);
     }
 
     /// <summary>Monta um token como o da Api, permitindo variar papel, rede, validade e chave.</summary>
@@ -107,7 +114,7 @@ public static class TestAuth
                 [AuthClaimTypes.Scope] = scopes ?? [.. SatelliteScopes.All]
             },
             SigningCredentials = new SigningCredentials(
-                JwtAuthService.CreateSigningKey(options with { SigningKey = signingKey ?? options.SigningKey }),
+                JwtAuthService.CreateSigningKey(signingKey ?? satellite.SigningKey),
                 SecurityAlgorithms.HmacSha256)
         };
 

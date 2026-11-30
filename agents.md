@@ -72,7 +72,7 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
   python scripts/smoke/smoke.py http://localhost:5026
   python scripts/smoke/motor.py http://localhost:5026
   ```
-- Roteiros por entrega: `cancelamento.py` (GH-061), `publico.py` (GH-047), `endurecimento.py` (GH-071), `desconto_unico.py` (GH-068) e `restricoes_resgate.py` (GH-070). Os dois últimos aprovam campanhas de 91% a 98% na loja online, que ganham das outras pelo desconto (D1). Rode-os por último ou numa API nova.
+- Roteiros por entrega: `cancelamento.py` (GH-061), `publico.py` (GH-047), `endurecimento.py` (GH-071), `tags.py` (GH-077), `desconto_unico.py` (GH-068) e `restricoes_resgate.py` (GH-070). Os dois últimos aprovam campanhas de 91% a 98% na loja online, que ganham das outras pelo desconto (D1). Rode-os por último ou numa API nova.
 - No Windows: instale `tzdata` (`py -3 -m pip install tzdata`) e **não** use `python -I` (o `-I` isola o site-packages do usuário e o fuso `America/Sao_Paulo` some).
 - Credenciais demo: `pdv-demo` / segredo em `appsettings.Development.json` (`Auth:Satellite:Apps`). Para repetir no Postman, mude o `transactionId` a cada nova concessão ou compra de resgate.
 
@@ -119,20 +119,33 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 - `PUT /{id}` atualiza nome e `isActive` (reativar com `true`). `DELETE` inativa. `PUT /{id}/members` substitui a lista (1 a 10.000 CPFs, tudo ou nada). `GET /{id}/members` pagina, só administrador.
 - `POST /customer-groups/preview` conta a união de CPFs dos grupos ativos da rede.
 - `PUT /campaigns/{id}/customer-groups` no rascunho (`ManageCampaigns`). Lista vazia = sem lote. Grupo de outra rede → 403; inativo ou inexistente → 422. Duplicar copia os vínculos. `Submit` recusa se união × `perCustomerVoucherLimit` passa de `totalVoucherLimit`.
-- Resposta da campanha traz id, nome e `uniqueCustomerCount`, nunca os CPFs. Esta fatia não emite voucher.
+- Resposta da campanha traz id, nome e `uniqueCustomerCount`, nunca os CPFs. O cadastro e o vínculo não emitem; a emissão é o job da GH-079.
+
+### [Skill] Emissão do lote (GH-079)
+
+- `BatchIssuanceService` (`BackgroundService`), ao lado de `ReservationSweepService`. `Vouchers:BatchIssuanceSeconds` (padrão 60, máximo 3600, `0` desliga). `ApiFactory` grava `0`. O primeiro tick espera o intervalo; a API não emite na subida.
+- `IBatchIssuer` / `BatchIssuer`: `DueCampaignIdsAsync` e `IssueCampaignAsync` (devolve quantos vouchers nasceram). Registrado em `Program.cs`.
+- Só campanha com `CampaignCustomerGroups`. `GetApprovedCampaignsAsync` exclui essas campanhas do motor do PDV. Sem grupo, a concessão do satélite não muda.
+- Emite com status gravado `Scheduled` ou `Active`, `startsAt` já passado e saldo (`issued + reserved < total`). Pausada, encerrada e cancelada não emitem. CPFs: união distinta dos membros dos grupos **ativos** na hora (`ListActiveMemberDocumentsAsync`), sem foto no rascunho.
+- Por CPF, até `perCustomerVoucherLimit`. Idempotência sob a trava: reconta vouchers não descartados daquele CPF (a cota pode ser > 1; não há índice único campanha + CPF). Para no `TryReserveAsync`.
+- Ordem: transação, `LockCampaignAsync`, releitura, `TryReserveAsync` primeiro comando de saldo, concessão e voucher provisórios, `DetachTracked` (`ChangeTracker.Clear`) antes de `TryConfirmVoucherAsync` + `ConsumeReservationAsync`, commit. O voucher fica `Available` e o contador vai para `issuedVouchers`. `TransactionId` = `batch:{campaignId:N}:{cpf}:{índice}` (`BatchIssuer.TransactionPrefix`).
+- A concessão exige loja (`establishment_id` tem FK). O lote usa a primeira loja ativa da rede e o canal `Physical`. O resgate continua olhando a loja da compra contra o escopo, não essa loja. `SatelliteAppId` = `Guid.Empty` (sem FK). Alvo = primeiro item por id. Validade = `VoucherValidity.Compute`.
+- Eventos `Issued` e `Confirmed` com ator nulo (o portal mostra "Sistema"). Auditoria `VoucherIssued`, `AuditActorType.Application`, `ActorId` vazio, payload `source: batch`.
+- `CampaignService.ApproveAsync`, depois do `SaveChanges`: se há grupos e `EffectiveStatus(utcNow) == Active`, chama `IssueCampaignAsync` e soma os nascidos em memória (`IssuedVouchers` da campanha e do primeiro item). A entidade já foi destacada; não há outro `SaveChanges` que regrave o contador. Agendada fica para o job.
+- Cancelar a campanha segue o caminho que já invalida os `Available` sem uso. Não devolve esses vouchers a `Available`.
 
 ### [Skill] CORS do portal
 
 - O portal e a API ficam em origens diferentes. A allowlist é `Cors:AllowedOrigins` (`Api/Cors/PortalCorsOptions.cs`), validada no startup. Em Development: `http://localhost:5173`. Em produção: `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, etc.
 - Origem válida é `http` ou `https` absoluta, sem caminho, consulta, fragmento ou barra final. Entrada inválida sobe com `Configuração inválida`. Lista vazia não registra a policy.
-- `UseCors` fica antes de `UseAuthentication`. Métodos `GET`, `POST`, `PUT` e `DELETE`. Cabeçalhos `Authorization` e `Content-Type`. Não usar `AllowCredentials`: o JWT vai no cabeçalho, não em cookie.
+- `UseCors` fica antes de `UseAuthentication`. Métodos `GET`, `POST`, `PUT` e `DELETE`. Cabeçalhos `Authorization`, `Content-Type` e `X-Requested-With`. `AllowCredentials` só com a allowlist fechada (nunca `*`): o JWT do portal vai no cookie `vc_session`. O satélite continua com Bearer.
 - A lista é da origem do portal, não do usuário. O navegador em `http://127.0.0.1:5173` não é a mesma origem de `http://localhost:5173`.
 
 ### [Skill] CORS do portal
 
 - O portal e a API ficam em origens diferentes. A allowlist é `Cors:AllowedOrigins` (`Api/Cors/PortalCorsOptions.cs`), validada no startup. Em Development: `http://localhost:5173`. Em produção: `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, etc.
 - Origem válida é `http` ou `https` absoluta, sem caminho, consulta, fragmento ou barra final. Entrada inválida sobe com `Configuração inválida`. Lista vazia não registra a policy.
-- `UseCors` fica antes de `UseAuthentication`. Métodos `GET`, `POST`, `PUT` e `DELETE`. Cabeçalhos `Authorization` e `Content-Type`. Não usar `AllowCredentials`: o JWT vai no cabeçalho, não em cookie.
+- `UseCors` fica antes de `UseAuthentication`. Métodos `GET`, `POST`, `PUT` e `DELETE`. Cabeçalhos `Authorization`, `Content-Type` e `X-Requested-With`. `AllowCredentials` só com a allowlist fechada (nunca `*`): o JWT do portal vai no cookie `vc_session`. O satélite continua com Bearer.
 - A lista é da origem do portal, não do usuário. O navegador em `http://127.0.0.1:5173` não é a mesma origem de `http://localhost:5173`.
 
 ### [Skill] Regras de Negócio, Datas e Fuso
@@ -177,6 +190,17 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 - Escopo da campanha (US-02.3): `campaign_scopes` tem uma linha por local e canal; região e loja nulas = rede inteira, e a campanha vale na união dos locais. Uma coleção da campanha substituída por inteiro (itens, condições, escopo) usa `ValueGeneratedNever` na chave e ids v7 em sequência para manter a ordem informada.
 - Ação relevante (submeter, aprovar, reprovar, pausar, encerrar, duplicar, emitir, confirmar e desfazer a concessão, resgatar, recusar o resgate e estornar): monte um `AuditEntry` (`Domain/Audit`) e chame `IAuditTrail.Append` antes do `SaveChanges` da operação, que grava os dois juntos. Tipo do evento em `AuditEventTypes`; autor `AuditActorType.User` (`sub` do token) ou `Application` (id da aplicação satélite); payload JSON curto.
 - `AuditEntry`, `CampaignStatusEvent` e `VoucherEvent` implementam `IAppendOnly`: o `AppDbContext` recusa alterar ou apagar esses registros. Não crie rota de alteração para eles.
+
+### [Skill] Tags de campanha (spec GH-077)
+
+- Cadastro em `CampaignTagService` (`/api/v1/campaign-tags`), no padrão dos grupos da GH-072: rede no corpo ou na query com `[ValidateTenantScope]`, leitura `ReadHierarchy`, escrita `ManageHierarchy`. O nome único usa `CampaignTag.NormalizedName` (maiúsculas, sem espaços sobrando).
+- `Campaign.ReplaceTags` **não** chama `EnsureDraft` (a tag só agrupa); o serviço usa `RequireExistingAsync`, não `RequireForUpdateAsync`. A troca mantém os vínculos que continuam (não faça `Clear()` e recriar a mesma tag).
+- O filtro `tagId` entra em `CampaignRepository.GetPageByNetworkAsync`, antes da contagem e da página.
+
+### [Skill] Público restrito no portal (spec GH-075)
+
+- O catálogo `GET /api/v1/eligibility/criteria` (`EligibilityCatalog`) é montado das constantes de `EligibilityContract`. Critério novo ou limite novo: mude a validação e o catálogo juntos; o teste `Catalog_DescribesEveryCriterionType_...` falha se um tipo do enum ficar de fora.
+- Os atributos que cada critério pede ao satélite estão só em `EligibilityAttributes`, usado pelo catálogo e pelos `requiredAttributes` de `GET /satellite/campaigns`.
 
 ### [Skill] Endurecimento (spec GH-071)
 

@@ -287,7 +287,21 @@ public class CampaignServiceTests
             new NoVoucherCanceller(),
             new NoCustomerGroups(),
             new NoCustomerGroupStore(),
+            new NoCampaignTags(),
+            new NoBatchIssuer(),
             new FixedTimeProvider(now ?? Now));
+
+    private sealed class NoCampaignTags : ICampaignTagRepository
+    {
+        public Task<IReadOnlyList<CampaignTag>> ListAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CampaignTag>>([]);
+        public Task<CampaignTag?> FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult<CampaignTag?>(null);
+        public Task<IReadOnlyList<CampaignTag>> FindManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CampaignTag>>([]);
+        public Task<bool> NameExistsAsync(Guid networkId, string normalizedName, Guid? exceptId, CancellationToken cancellationToken) => Task.FromResult(false);
+        public Task AddAsync(CampaignTag tag, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task SaveChangesAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task<IReadOnlyDictionary<Guid, int>> CountCampaignsAsync(IReadOnlyCollection<Guid> tagIds, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyDictionary<Guid, int>>(new Dictionary<Guid, int>());
+    }
 
     private sealed class NoVoucherCanceller : ICampaignVoucherCanceller
     {
@@ -317,7 +331,7 @@ public class CampaignServiceTests
             Task.FromResult<IReadOnlyList<Campaign>>(Added.Where(campaign => campaign.NetworkId == networkId).ToList());
 
         public Task<(int Total, IReadOnlyList<Campaign> Items)> GetPageByNetworkAsync(
-            Guid networkId, CampaignStatus? status, DateTime utcNow, int? skip, int? take, CancellationToken cancellationToken)
+            Guid networkId, CampaignStatus? status, DateTime utcNow, int? skip, int? take, CancellationToken cancellationToken, Guid? tagId = null)
         {
             var filtered = Added
                 .Where(campaign => campaign.NetworkId == networkId && (status is null || campaign.EffectiveStatus(utcNow) == status))
@@ -490,6 +504,16 @@ public class CampaignServiceTests
         public Task<IReadOnlyDictionary<Guid, int>> CountMembersAsync(IReadOnlyCollection<Guid> groupIds, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyDictionary<Guid, int>>(new Dictionary<Guid, int>());
         public Task<int> CountDistinctDocumentsAsync(IReadOnlyCollection<Guid> groupIds, CancellationToken cancellationToken) => Task.FromResult(0);
         public Task<IReadOnlyDictionary<Guid, int>> CountDistinctByCampaignAsync(IReadOnlyCollection<Guid> campaignIds, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyDictionary<Guid, int>>(new Dictionary<Guid, int>());
+        public Task<IReadOnlyList<string>> ListActiveMemberDocumentsAsync(Guid campaignId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
+    }
+
+    private sealed class NoBatchIssuer : IBatchIssuer
+    {
+        public Task<IReadOnlyList<Guid>> DueCampaignIdsAsync(DateTime utcNow, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
+
+        public Task<int> IssueCampaignAsync(Guid campaignId, DateTime utcNow, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

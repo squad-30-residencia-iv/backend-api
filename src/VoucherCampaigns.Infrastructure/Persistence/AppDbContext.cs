@@ -22,6 +22,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CampaignItem> CampaignItems => Set<CampaignItem>();
     public DbSet<CampaignScope> CampaignScopes => Set<CampaignScope>();
     public DbSet<CampaignRedemptionTarget> CampaignRedemptionTargets => Set<CampaignRedemptionTarget>();
+    public DbSet<CampaignTag> CampaignTags => Set<CampaignTag>();
+    public DbSet<CampaignTagLink> CampaignTagLinks => Set<CampaignTagLink>();
     public DbSet<CampaignRedemptionWindow> CampaignRedemptionWindows => Set<CampaignRedemptionWindow>();
     public DbSet<CampaignStatusEvent> CampaignStatusEvents => Set<CampaignStatusEvent>();
     
@@ -34,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CampaignEligibilityCriterion> CampaignEligibilityCriteria => Set<CampaignEligibilityCriterion>();
     public DbSet<CampaignEligibleCustomer> CampaignEligibleCustomers => Set<CampaignEligibleCustomer>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<RevokedToken> RevokedTokens => Set<RevokedToken>();
     public DbSet<SatelliteApp> SatelliteApps => Set<SatelliteApp>();
     public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
     public DbSet<CustomerGroupMember> CustomerGroupMembers => Set<CustomerGroupMember>();
