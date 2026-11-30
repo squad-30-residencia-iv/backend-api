@@ -25,12 +25,14 @@ public class PortalCorsTests
         using var request = new HttpRequestMessage(HttpMethod.Options, "/api/v1/auth/login");
         request.Headers.Add("Origin", PortalOrigin);
         request.Headers.Add("Access-Control-Request-Method", "POST");
-        request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization,content-type,x-requested-with");
 
         using var response = await client.SendAsync(request);
 
         Assert.Equal(PortalOrigin, AllowOrigin(response));
         Assert.Contains("authorization", AllowHeader(response, "Access-Control-Allow-Headers"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("x-requested-with", AllowHeader(response, "Access-Control-Allow-Headers"), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("true", AllowHeader(response, "Access-Control-Allow-Credentials"));
         Assert.Contains("POST", AllowHeader(response, "Access-Control-Allow-Methods"), StringComparison.Ordinal);
     }
 

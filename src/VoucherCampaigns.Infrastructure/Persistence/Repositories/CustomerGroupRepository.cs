@@ -100,4 +100,15 @@ public class CustomerGroupRepository(AppDbContext context) : ICustomerGroupRepos
             .GroupBy(row => row.CampaignId)
             .ToDictionary(group => group.Key, group => group.Select(row => row.Document).Distinct().Count());
     }
+
+    public async Task<IReadOnlyList<string>> ListActiveMemberDocumentsAsync(Guid campaignId, CancellationToken cancellationToken) =>
+        await (
+            from link in context.CampaignCustomerGroups.AsNoTracking()
+            join customerGroup in context.CustomerGroups.AsNoTracking() on link.GroupId equals customerGroup.Id
+            join member in context.CustomerGroupMembers.AsNoTracking() on customerGroup.Id equals member.GroupId
+            where link.CampaignId == campaignId && customerGroup.IsActive
+            select member.Document)
+            .Distinct()
+            .OrderBy(document => document)
+            .ToListAsync(cancellationToken);
 }

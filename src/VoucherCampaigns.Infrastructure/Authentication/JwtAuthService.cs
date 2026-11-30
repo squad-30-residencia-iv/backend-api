@@ -9,7 +9,7 @@ public class JwtAuthService(AuthOptions options, IUserCredentialStore credential
 {
     public const string SuccessMessage = "Autenticação realizada com sucesso.";
 
-    public async Task<TokenResponse?> AuthenticateAsync(LoginRequest request, CancellationToken cancellationToken)
+    public async Task<AuthenticatedSession?> AuthenticateAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         var account = await credentialStore.FindByCredentialsAsync(request.Email, request.Password, cancellationToken);
 
@@ -23,6 +23,7 @@ public class JwtAuthService(AuthOptions options, IUserCredentialStore credential
 
         var claims = new Dictionary<string, object>
         {
+            [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("D"),
             [AuthClaimTypes.UserId] = account.UserId.ToString(),
             [AuthClaimTypes.Role] = account.Role
         };
@@ -47,9 +48,12 @@ public class JwtAuthService(AuthOptions options, IUserCredentialStore credential
         var token = new JsonWebTokenHandler().CreateToken(descriptor);
         var profile = new UserProfileResponse(account.UserId, account.Email, account.Name, account.Role, account.NetworkId);
 
-        return new TokenResponse(token, (int)lifetime.TotalSeconds, SuccessMessage, profile);
+        var response = new SessionResponse((int)lifetime.TotalSeconds, SuccessMessage, profile);
+        return new AuthenticatedSession(token, response);
     }
 
-    public static SymmetricSecurityKey CreateSigningKey(AuthOptions options) =>
-        new(Encoding.UTF8.GetBytes(options.SigningKey));
+    public static SymmetricSecurityKey CreateSigningKey(AuthOptions options) => CreateSigningKey(options.SigningKey);
+
+    public static SymmetricSecurityKey CreateSigningKey(string signingKey) =>
+        new(Encoding.UTF8.GetBytes(signingKey));
 }

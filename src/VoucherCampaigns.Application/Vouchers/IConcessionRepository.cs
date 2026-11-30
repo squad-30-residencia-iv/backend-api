@@ -44,10 +44,23 @@ public interface IConcessionRepository
 
     /// <summary>
     /// Campanhas aprovadas da rede que podem estar em vigor agora (spec GH-071, D-3; PERF-01): status gravado agendada,
-    /// ativa ou pausada e vigência que contém <paramref name="utcNow"/>. Com itens, condições, escopo e rede, sem
-    /// rastreamento. O filtro é um pré-corte no banco; o status efetivo continua no domínio.
+    /// ativa ou pausada e vigência que contém <paramref name="utcNow"/>. Campanha com grupos fica de fora: o lote
+    /// emite por job, não no PDV (spec GH-079). Com itens, condições, escopo e rede, sem rastreamento. O filtro é um
+    /// pré-corte no banco; o status efetivo continua no domínio.
     /// </summary>
     Task<IReadOnlyList<Campaign>> GetApprovedCampaignsAsync(Guid networkId, DateTime utcNow, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Lotes a emitir (spec GH-079): têm grupos, status gravado agendada ou ativa, vigência já iniciada e saldo.
+    /// Pausada, encerrada e cancelada ficam de fora. O status efetivo é conferido de novo na emissão.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetDueBatchCampaignIdsAsync(DateTime utcNow, CancellationToken cancellationToken);
+
+    /// <summary>Primeira loja ativa da rede, para a concessão do lote (a tabela exige loja). Null se não houver.</summary>
+    Task<Guid?> FindFirstActiveEstablishmentIdAsync(Guid networkId, CancellationToken cancellationToken);
+
+    /// <summary>Solta o que o contexto rastreia, para um <c>SaveChanges</c> seguinte não regravar saldo nem status.</summary>
+    void DetachTracked();
 
     /// <summary>Das campanhas informadas, as que têm o CPF na lista de clientes específicos (spec GH-047, D-8), numa consulta.</summary>
     Task<IReadOnlySet<Guid>> GetCampaignsListingCustomerAsync(
@@ -117,6 +130,9 @@ public interface IConcessionRepository
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 
-    /// <summary>Falso quando a transação já existe na rede (índice único): outro pedido idêntico chegou antes.</summary>
+    /// <summary>
+    /// Falso quando a transação já existe na rede (índice único): outro pedido idêntico chegou antes. Nesse caso o que
+    /// estava pendente sai do contexto (spec GH-071, QUA-02), e a próxima gravação leva só o que for adicionado depois.
+    /// </summary>
     Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
 }

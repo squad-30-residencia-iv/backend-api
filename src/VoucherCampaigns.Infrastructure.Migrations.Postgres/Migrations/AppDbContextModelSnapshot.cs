@@ -850,6 +850,23 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                     b.ToTable("customer_group_members", (string)null);
                 });
 
+            modelBuilder.Entity("VoucherCampaigns.Domain.Identity.RevokedToken", b =>
+                {
+                    b.Property<string>("Jti")
+                        .HasMaxLength(36)
+                        .HasColumnType("character varying(36)")
+                        .HasColumnName("jti");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.HasKey("Jti")
+                        .HasName("pk_revoked_tokens");
+
+                    b.ToTable("revoked_tokens", (string)null);
+                });
+
             modelBuilder.Entity("VoucherCampaigns.Domain.Identity.SatelliteApp", b =>
                 {
                     b.Property<Guid>("Id")

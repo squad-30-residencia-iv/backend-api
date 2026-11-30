@@ -51,7 +51,9 @@ builder.Services.AddScoped<IPortalVoucherQueryService, PortalVoucherQueryService
 builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IAuditQueryService, AuditQueryService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IBatchIssuer, BatchIssuer>();
 builder.Services.AddHostedService<ReservationSweepService>();
+builder.Services.AddHostedService<BatchIssuanceService>();
 builder.Services.AddInfrastructure();
 builder.Services.AddApiAuthentication();
 builder.Services.AddLoginRateLimit();
@@ -75,8 +77,16 @@ if (!app.Environment.IsDevelopment()
         "A chave JWT de desenvolvimento não pode ser usada fora de Development. Defina Auth__Jwt__SigningKey.");
 }
 
+var satelliteOptions = app.Services.GetRequiredService<SatelliteAuthOptions>();
+
+if (!app.Environment.IsDevelopment()
+    && satelliteOptions.SigningKey.Contains(AuthOptions.DevelopmentKeyMarker, StringComparison.OrdinalIgnoreCase))
+{
+    throw new InvalidOperationException(
+        "A chave do satélite de desenvolvimento não pode ser usada fora de Development. Defina Auth__Satellite__SigningKey.");
+}
+
 app.Services.GetRequiredService<LoginRateLimitOptions>();
-app.Services.GetRequiredService<SatelliteAuthOptions>();
 app.Services.GetRequiredService<VoucherOptions>();
 var portalCors = app.Services.GetRequiredService<PortalCorsOptions>();
 
@@ -96,7 +106,8 @@ if (portalCors.AllowedOrigins.Count > 0)
 {
     app.UseCors(policy => policy
         .WithOrigins([.. portalCors.AllowedOrigins])
-        .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)
+        .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType, SessionCookie.CsrfHeader)
+        .AllowCredentials()
         .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete));
 }
 

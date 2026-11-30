@@ -82,6 +82,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<IUserCredentialStore, DatabaseUserCredentialStore>();
         services.AddScoped<IAuthService, JwtAuthService>();
+        services.AddScoped<ITokenRevocation, TokenRevocationStore>();
         services.AddScoped<ISatelliteCredentialStore, DatabaseSatelliteCredentialStore>();
         services.AddMemoryCache();
         services.AddScoped<ISatelliteAppStatus, SatelliteAppStatus>();
@@ -99,7 +100,8 @@ public static class DependencyInjection
         var options = new VoucherOptions
         {
             ReservationMinutes = ReadInt(section, nameof(VoucherOptions.ReservationMinutes), VoucherOptions.DefaultReservationMinutes),
-            ReservationSweepSeconds = ReadInt(section, nameof(VoucherOptions.ReservationSweepSeconds), VoucherOptions.DefaultReservationSweepSeconds)
+            ReservationSweepSeconds = ReadInt(section, nameof(VoucherOptions.ReservationSweepSeconds), VoucherOptions.DefaultReservationSweepSeconds),
+            BatchIssuanceSeconds = ReadInt(section, nameof(VoucherOptions.BatchIssuanceSeconds), VoucherOptions.DefaultBatchIssuanceSeconds)
         };
 
         options.Validate();

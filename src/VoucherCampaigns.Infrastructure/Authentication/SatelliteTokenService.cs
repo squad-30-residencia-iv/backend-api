@@ -5,7 +5,7 @@ using VoucherCampaigns.Application.Authentication;
 namespace VoucherCampaigns.Infrastructure.Authentication;
 
 /// <summary>
-/// Token da aplicação satélite (US-07.5): mesmo emissor e chave do token de usuário, audiência própria,
+/// Token da aplicação satélite (US-07.5): mesmo emissor do token de usuário, chave e audiência próprias,
 /// sem papel. Claims: <c>sub</c> (aplicação), <c>client_id</c>, <c>escopoId</c> (rede), <c>scope</c> (lista) e
 /// <c>stamp</c> (carimbo da aplicação, conferido a cada requisição: spec GH-071, D-1).
 /// </summary>
@@ -44,7 +44,8 @@ public class SatelliteTokenService(
                 [AuthClaimTypes.Scope] = app.Scopes.ToArray(),
                 [AuthClaimTypes.Stamp] = app.SecurityStamp
             },
-            SigningCredentials = new SigningCredentials(JwtAuthService.CreateSigningKey(authOptions), SecurityAlgorithms.HmacSha256)
+            SigningCredentials = new SigningCredentials(
+                JwtAuthService.CreateSigningKey(satelliteOptions.SigningKey), SecurityAlgorithms.HmacSha256)
         };
 
         var token = new JsonWebTokenHandler().CreateToken(descriptor);
