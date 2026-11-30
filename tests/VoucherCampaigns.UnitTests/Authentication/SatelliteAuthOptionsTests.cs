@@ -9,6 +9,7 @@ public class SatelliteAuthOptionsTests
     public static SatelliteAuthOptions ValidOptions() => new()
     {
         Audience = SatelliteAuthOptions.DefaultAudience,
+        SigningKey = new string('s', AuthOptions.MinimumSigningKeyLength),
         ExpirationMinutes = 60,
         Apps = [ValidApp("pdv-demo")]
     };
@@ -36,6 +37,28 @@ public class SatelliteAuthOptionsTests
         var exception = Assert.Throws<InvalidOperationException>(() => options.Validate(UserAuth));
 
         Assert.Contains("Auth:Satellite:Audience", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("curta")]
+    public void Validate_ThrowsWhenSigningKeyIsMissingOrShort(string signingKey)
+    {
+        var options = ValidOptions() with { SigningKey = signingKey };
+
+        var exception = Assert.Throws<InvalidOperationException>(() => options.Validate(UserAuth));
+
+        Assert.Contains("Auth:Satellite:SigningKey", exception.Message);
+    }
+
+    [Fact]
+    public void Validate_ThrowsWhenSigningKeyEqualsTheUserKey()
+    {
+        var options = ValidOptions() with { SigningKey = UserAuth.SigningKey };
+
+        var exception = Assert.Throws<InvalidOperationException>(() => options.Validate(UserAuth));
+
+        Assert.Contains("Auth:Jwt:SigningKey", exception.Message);
     }
 
     [Theory]

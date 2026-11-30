@@ -36,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<CampaignEligibilityCriterion> CampaignEligibilityCriteria => Set<CampaignEligibilityCriterion>();
     public DbSet<CampaignEligibleCustomer> CampaignEligibleCustomers => Set<CampaignEligibleCustomer>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<RevokedToken> RevokedTokens => Set<RevokedToken>();
     public DbSet<SatelliteApp> SatelliteApps => Set<SatelliteApp>();
     public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
     public DbSet<CustomerGroupMember> CustomerGroupMembers => Set<CustomerGroupMember>();

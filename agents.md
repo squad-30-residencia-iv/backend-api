@@ -138,14 +138,14 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 
 - O portal e a API ficam em origens diferentes. A allowlist é `Cors:AllowedOrigins` (`Api/Cors/PortalCorsOptions.cs`), validada no startup. Em Development: `http://localhost:5173`. Em produção: `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, etc.
 - Origem válida é `http` ou `https` absoluta, sem caminho, consulta, fragmento ou barra final. Entrada inválida sobe com `Configuração inválida`. Lista vazia não registra a policy.
-- `UseCors` fica antes de `UseAuthentication`. Métodos `GET`, `POST`, `PUT` e `DELETE`. Cabeçalhos `Authorization` e `Content-Type`. Não usar `AllowCredentials`: o JWT vai no cabeçalho, não em cookie.
+- `UseCors` fica antes de `UseAuthentication`. Métodos `GET`, `POST`, `PUT` e `DELETE`. Cabeçalhos `Authorization`, `Content-Type` e `X-Requested-With`. `AllowCredentials` só com a allowlist fechada (nunca `*`): o JWT do portal vai no cookie `vc_session`. O satélite continua com Bearer.
 - A lista é da origem do portal, não do usuário. O navegador em `http://127.0.0.1:5173` não é a mesma origem de `http://localhost:5173`.
 
 ### [Skill] CORS do portal
 
 - O portal e a API ficam em origens diferentes. A allowlist é `Cors:AllowedOrigins` (`Api/Cors/PortalCorsOptions.cs`), validada no startup. Em Development: `http://localhost:5173`. Em produção: `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, etc.
 - Origem válida é `http` ou `https` absoluta, sem caminho, consulta, fragmento ou barra final. Entrada inválida sobe com `Configuração inválida`. Lista vazia não registra a policy.
-- `UseCors` fica antes de `UseAuthentication`. Métodos `GET`, `POST`, `PUT` e `DELETE`. Cabeçalhos `Authorization` e `Content-Type`. Não usar `AllowCredentials`: o JWT vai no cabeçalho, não em cookie.
+- `UseCors` fica antes de `UseAuthentication`. Métodos `GET`, `POST`, `PUT` e `DELETE`. Cabeçalhos `Authorization`, `Content-Type` e `X-Requested-With`. `AllowCredentials` só com a allowlist fechada (nunca `*`): o JWT do portal vai no cookie `vc_session`. O satélite continua com Bearer.
 - A lista é da origem do portal, não do usuário. O navegador em `http://127.0.0.1:5173` não é a mesma origem de `http://localhost:5173`.
 
 ### [Skill] Regras de Negócio, Datas e Fuso

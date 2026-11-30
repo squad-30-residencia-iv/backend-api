@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using VoucherCampaigns.Api.Errors;
 using VoucherCampaigns.Application.Authentication;
@@ -72,10 +73,48 @@ public static class AuthenticationSetup
             RoleClaimType = AuthClaimTypes.Role
         };
 
-        options.Events = ProblemEvents(ErrorCodes.ForbiddenRole, ApiProblems.ForbiddenRoleDetail);
+        var events = ProblemEvents(ErrorCodes.ForbiddenRole, ApiProblems.ForbiddenRoleDetail);
+        events.OnMessageReceived = context =>
+        {
+            var authorization = context.Request.Headers.Authorization.ToString();
+            if (!string.IsNullOrEmpty(authorization))
+            {
+                return Task.CompletedTask;
+            }
+
+            if (context.Request.Cookies.TryGetValue(SessionCookie.Name, out var cookie) && !string.IsNullOrEmpty(cookie))
+            {
+                context.Token = cookie;
+                context.HttpContext.Items[SessionCookie.FromCookieItem] = true;
+            }
+
+            return Task.CompletedTask;
+        };
+        events.OnTokenValidated = async context =>
+        {
+            if (context.HttpContext.Items.ContainsKey(SessionCookie.FromCookieItem)
+                && context.Request.Headers[SessionCookie.CsrfHeader] != SessionCookie.CsrfValue)
+            {
+                context.Fail("A sessão por cookie exige o header de CSRF.");
+                return;
+            }
+
+            var jti = context.Principal?.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+            if (string.IsNullOrEmpty(jti))
+            {
+                return;
+            }
+
+            var revocation = context.HttpContext.RequestServices.GetRequiredService<ITokenRevocation>();
+            if (await revocation.IsRevokedAsync(jti, context.HttpContext.RequestAborted))
+            {
+                context.Fail("O token foi revogado.");
+            }
+        };
+        options.Events = events;
     }
 
-    /// <summary>Mesmo emissor e chave do token de usuário, com a audiência das aplicações satélites (US-07.5).</summary>
+    /// <summary>Mesmo emissor do token de usuário, com chave e audiência próprias (US-07.5, GH-080).</summary>
     private static void ConfigureSatelliteBearer(
         JwtBearerOptions options, AuthOptions authOptions, SatelliteAuthOptions satelliteOptions)
     {
@@ -84,7 +123,7 @@ public static class AuthenticationSetup
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = JwtAuthService.CreateSigningKey(authOptions),
+            IssuerSigningKey = JwtAuthService.CreateSigningKey(satelliteOptions.SigningKey),
             ValidIssuer = authOptions.Issuer,
             ValidAudience = satelliteOptions.Audience,
             ClockSkew = TimeSpan.FromMinutes(1),
