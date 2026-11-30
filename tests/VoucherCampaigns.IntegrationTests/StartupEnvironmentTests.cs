@@ -10,7 +10,9 @@ public class StartupEnvironmentTests
 {
     private static readonly Dictionary<string, string?> ProductionSettings = new()
     {
-        ["Auth:Jwt:SigningKey"] = "chave-de-teste-com-mais-de-trinta-e-dois-caracteres"
+        ["Auth:Jwt:SigningKey"] = "chave-de-teste-com-mais-de-trinta-e-dois-caracteres",
+        // Chave própria do satélite fora de Development (spec GH-080, SEC-20).
+        ["Auth:Satellite:SigningKey"] = "chave-de-satelite-de-teste-com-mais-de-trinta-e-dois"
     };
 
     [Fact]
