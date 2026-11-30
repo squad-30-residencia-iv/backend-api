@@ -44,7 +44,8 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
             .Where(campaign => campaign.NetworkId == networkId
                 && MaybeInForce.Contains(campaign.Status)
                 && campaign.StartsAt <= utcNow
-                && campaign.EndsAt > endedBefore)
+                && campaign.EndsAt > endedBefore
+                && !campaign.CustomerGroups.Any())
             .Include(campaign => campaign.Network)
             .Include(campaign => campaign.Items.OrderBy(item => item.Id))
             .Include(campaign => campaign.Conditions.OrderBy(condition => condition.Id))
@@ -55,6 +56,33 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Guid>> GetDueBatchCampaignIdsAsync(DateTime utcNow, CancellationToken cancellationToken)
+    {
+        var endedBefore = utcNow.AddMinutes(-1);
+
+        return await context.Campaigns.AsNoTracking()
+            .Where(campaign =>
+                (campaign.Status == CampaignStatus.Scheduled || campaign.Status == CampaignStatus.Active)
+                && campaign.StartsAt <= utcNow
+                && campaign.EndsAt > endedBefore
+                && campaign.CustomerGroups.Any()
+                && (campaign.TotalVoucherLimit == null
+                    || campaign.IssuedVouchers + campaign.ReservedVouchers < campaign.TotalVoucherLimit))
+            .OrderBy(campaign => campaign.StartsAt)
+            .ThenBy(campaign => campaign.Id)
+            .Select(campaign => campaign.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<Guid?> FindFirstActiveEstablishmentIdAsync(Guid networkId, CancellationToken cancellationToken) =>
+        context.Establishments.AsNoTracking()
+            .Where(establishment => establishment.IsActive && establishment.Region!.NetworkId == networkId)
+            .OrderBy(establishment => establishment.Id)
+            .Select(establishment => (Guid?)establishment.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public void DetachTracked() => context.ChangeTracker.Clear();
 
     public async Task<IReadOnlySet<Guid>> GetCampaignsListingCustomerAsync(
         IReadOnlyCollection<Guid> campaignIds, string customerDocument, CancellationToken cancellationToken)

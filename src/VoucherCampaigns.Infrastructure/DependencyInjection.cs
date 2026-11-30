@@ -99,7 +99,8 @@ public static class DependencyInjection
         var options = new VoucherOptions
         {
             ReservationMinutes = ReadInt(section, nameof(VoucherOptions.ReservationMinutes), VoucherOptions.DefaultReservationMinutes),
-            ReservationSweepSeconds = ReadInt(section, nameof(VoucherOptions.ReservationSweepSeconds), VoucherOptions.DefaultReservationSweepSeconds)
+            ReservationSweepSeconds = ReadInt(section, nameof(VoucherOptions.ReservationSweepSeconds), VoucherOptions.DefaultReservationSweepSeconds),
+            BatchIssuanceSeconds = ReadInt(section, nameof(VoucherOptions.BatchIssuanceSeconds), VoucherOptions.DefaultBatchIssuanceSeconds)
         };
 
         options.Validate();

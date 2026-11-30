@@ -25,4 +25,7 @@ public interface ICustomerGroupRepository
     Task<int> CountDistinctDocumentsAsync(IReadOnlyCollection<Guid> groupIds, CancellationToken cancellationToken);
 
     Task<IReadOnlyDictionary<Guid, int>> CountDistinctByCampaignAsync(IReadOnlyCollection<Guid> campaignIds, CancellationToken cancellationToken);
+
+    /// <summary>União distinta dos CPFs dos grupos ativos vinculados à campanha, em ordem (spec GH-079).</summary>
+    Task<IReadOnlyList<string>> ListActiveMemberDocumentsAsync(Guid campaignId, CancellationToken cancellationToken);
 }

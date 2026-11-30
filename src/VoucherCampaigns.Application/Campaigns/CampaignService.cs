@@ -30,6 +30,7 @@ public class CampaignService(
     ICustomerGroupService customerGroups,
     ICustomerGroupRepository customerGroupStore,
     ICampaignTagRepository campaignTags,
+    IBatchIssuer batchIssuer,
     TimeProvider timeProvider) : ICampaignService
 {
     public async Task<CampaignResponse> CreateAsync(CreateCampaignRequest request, CancellationToken cancellationToken)
@@ -156,6 +157,20 @@ public class CampaignService(
         var statusEvent = campaign.Approve(currentUser.UserId, utcNow);
         RecordStatusChange(campaign, statusEvent, AuditEventTypes.CampaignApproved);
         await SaveGuardedAsync(campaign, cancellationToken);
+
+        // Vigência já iniciada: o mesmo emissor do job, uma vez (spec GH-079). Agendada fica para o relógio.
+        if (campaign.CustomerGroups.Count > 0 && campaign.EffectiveStatus(utcNow) == CampaignStatus.Active)
+        {
+            var born = await batchIssuer.IssueCampaignAsync(campaign.Id, utcNow, cancellationToken);
+            campaign.IssuedVouchers += born;
+            var target = campaign.Items.OrderBy(item => item.Id).FirstOrDefault();
+
+            if (target is not null)
+            {
+                target.IssuedVouchers += born;
+            }
+        }
+
         return await RespondAsync(campaign, campaign.Network!, utcNow, cancellationToken);
     }
 
