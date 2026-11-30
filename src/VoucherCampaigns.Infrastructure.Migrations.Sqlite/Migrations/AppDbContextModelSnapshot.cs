@@ -836,6 +836,23 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                     b.ToTable("customer_group_members", (string)null);
                 });
 
+            modelBuilder.Entity("VoucherCampaigns.Domain.Identity.RevokedToken", b =>
+                {
+                    b.Property<string>("Jti")
+                        .HasMaxLength(36)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("jti");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("expires_at");
+
+                    b.HasKey("Jti")
+                        .HasName("pk_revoked_tokens");
+
+                    b.ToTable("revoked_tokens", (string)null);
+                });
+
             modelBuilder.Entity("VoucherCampaigns.Domain.Identity.SatelliteApp", b =>
                 {
                     b.Property<Guid>("Id")

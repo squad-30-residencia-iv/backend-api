@@ -14,6 +14,9 @@ public record SatelliteAuthOptions
     /// <summary>Audiência própria: o token da aplicação não vale nas rotas de usuário, e vice-versa.</summary>
     public string Audience { get; init; } = DefaultAudience;
 
+    /// <summary>Chave só do satélite (GH-080). Diferente de <c>Auth:Jwt:SigningKey</c>.</summary>
+    public string SigningKey { get; init; } = string.Empty;
+
     public int ExpirationMinutes { get; init; } = AuthOptions.DefaultExpirationMinutes;
 
     public const int DefaultStampCacheSeconds = 30;
@@ -35,6 +38,7 @@ public record SatelliteAuthOptions
         var options = new SatelliteAuthOptions
         {
             Audience = string.IsNullOrWhiteSpace(audience) ? DefaultAudience : audience.Trim(),
+            SigningKey = section[nameof(SigningKey)] ?? string.Empty,
             ExpirationMinutes = AuthOptions.ParseExpirationMinutes(
                 section[nameof(ExpirationMinutes)], $"{SectionName}:{nameof(ExpirationMinutes)}"),
             StampCacheSeconds = ParseStampCacheSeconds(section[nameof(StampCacheSeconds)]),
@@ -77,6 +81,18 @@ public record SatelliteAuthOptions
         {
             throw new InvalidOperationException(
                 $"Configuração inválida: '{SectionName}:{nameof(Audience)}' deve ser diferente de '{AuthOptions.SectionName}:Jwt:Audience'.");
+        }
+
+        if (string.IsNullOrWhiteSpace(SigningKey) || SigningKey.Length < AuthOptions.MinimumSigningKeyLength)
+        {
+            throw new InvalidOperationException(
+                $"Configuração inválida: '{SectionName}:{nameof(SigningKey)}' deve ter ao menos {AuthOptions.MinimumSigningKeyLength} caracteres.");
+        }
+
+        if (string.Equals(SigningKey, userAuth.SigningKey, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Configuração inválida: '{SectionName}:{nameof(SigningKey)}' deve ser diferente de '{AuthOptions.SectionName}:Jwt:SigningKey'.");
         }
 
         if (ExpirationMinutes <= 0)
