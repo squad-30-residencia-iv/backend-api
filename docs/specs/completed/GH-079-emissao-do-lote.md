@@ -55,7 +55,7 @@ Mudanças de modelo: `Campaign.BatchIssuedAt` (`batch_issued_at`); `Voucher.Conc
 - `BatchIssuanceService`: a cada `BatchIssuanceSeconds`, `IBatchIssuer.IssueDueAsync(agora)`.
 - `IssueDueAsync`: campanhas com grupos, sem `batch_issued_at`, status gravado agendada ou ativa e vigência que contém agora (status efetivo ativo); emite uma por uma.
 - `CampaignService.ApproveAsync`: depois de gravar a aprovação, se a campanha tem grupos e o status efetivo é ativo, `IssueAsync`.
-- `GetApprovedCampaignsAsync` (motor do PDV): exclui campanhas com grupos.
+- `GetApprovedCampaignsAsync(..., includeBatch)`: o motor do PDV passa `false` e exclui campanhas com grupos. A lista de vigentes do satélite (`GET /satellite/campaigns`) passa `true`: a campanha em lote continua listada, porque o PDV resgata os vouchers dela, com `batch: true` e sem `requiredAttributes` nem `historyWindows`.
 
 ---
 
@@ -75,6 +75,7 @@ Mudanças de modelo: `Campaign.BatchIssuedAt` (`batch_issued_at`); `Voucher.Conc
 - [x] Segunda passagem não duplica; passagem refeita sem a marca também não (recontagem).
 - [x] CPFs acima do teto: emite até o teto e marca a campanha como esgotada.
 - [x] Compra no PDV numa campanha em lote não concede; campanha sem grupos continua concedendo.
+- [x] A lista de vigentes do satélite mostra a campanha em lote com `batch: true` e sem atributos a mandar.
 - [x] Pausada, encerrada ou cancelada antes do job não emite.
 - [x] Aprovação já em vigor emite na hora.
 - [x] O voucher do lote é resgatado no PDV, aparece no detalhe do portal e no relatório, e o cancelamento da campanha o invalida.

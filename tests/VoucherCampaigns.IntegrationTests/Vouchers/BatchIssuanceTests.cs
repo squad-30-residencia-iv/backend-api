@@ -122,6 +122,23 @@ public class BatchIssuanceTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Single(await VouchersAsync(batch.CampaignId));
     }
 
+    [Fact]
+    public async Task SatelliteCampaignList_StillShowsTheBatchCampaign_FlaggedAndWithoutAttributes()
+    {
+        var batch = await BatchCampaignAsync([await NewGroupAsync(TestCpf.New())], perCustomer: 1);
+        var automatic = await ApprovedCampaignAsync(factory);
+        factory.Clock.UtcNow = Now;
+
+        var listed = await Satellite(factory).GetFromJsonAsync<JsonElement>(SatelliteCampaignsRoute);
+        var batchEntry = listed.EnumerateArray().Single(entry => entry.GetProperty("id").GetGuid() == batch.CampaignId);
+        var automaticEntry = listed.EnumerateArray().Single(entry => entry.GetProperty("id").GetGuid() == automatic.CampaignId);
+
+        Assert.True(batchEntry.GetProperty("batch").GetBoolean());
+        Assert.Empty(batchEntry.GetProperty("requiredAttributes").EnumerateArray());
+        Assert.Empty(batchEntry.GetProperty("historyWindows").EnumerateArray());
+        Assert.False(automaticEntry.GetProperty("batch").GetBoolean());
+    }
+
     [Theory]
     [InlineData("pause")]
     [InlineData("end")]

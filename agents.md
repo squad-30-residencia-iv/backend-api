@@ -126,7 +126,7 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 - Campanha em lote = campanha com grupos (`Campaign.IsBatch`). `BatchIssuer` (Application) emite; `BatchIssuanceService` (Api) chama `IssueDueAsync` a cada `Vouchers:BatchIssuanceSeconds`; `CampaignService.ApproveAsync` chama `IssueAsync` quando a aprovada já está ativa.
 - Uma transação por voucher: `LockCampaignAsync`, recontagem do CPF (`CountCustomerVouchersInCampaignAsync`), `TryReserveAsync` e `ConsumeReservationAsync`. `TargetSoldOut` deixa a reserva da campanha feita: a transação descartada a desfaz, por isso cada tentativa de alvo tem a sua.
 - O voucher do lote não tem `ConcessionId`, `EstablishmentId` nem `Channel`. Para ler a concessão de um voucher, use `VoucherMapper.ConcessionOf`; não acesse `voucher.Concession` direto.
-- `GetApprovedCampaignsAsync` exclui campanhas com grupos. Nos testes de integração o job fica desligado (`ApiFactory`); chame `IBatchIssuer` com o relógio fixo.
+- `GetApprovedCampaignsAsync(..., includeBatch)`: o motor passa `false` (campanha com grupos fica fora da concessão); a lista de vigentes do satélite passa `true` e marca `batch`. Nos testes de integração o job fica desligado (`ApiFactory`); chame `IBatchIssuer` com o relógio fixo.
 
 ### [Skill] CORS do portal
 
