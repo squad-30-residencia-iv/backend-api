@@ -315,7 +315,9 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
         }
         catch (DbUpdateException exception) when (ConstraintSave.IsUniqueViolation(exception))
         {
-            // As entidades ficam marcadas como novas no contexto; quem chamou não grava de novo nesta requisição.
+            // A tentativa perdida sai do contexto (spec GH-071, QUA-02): depois do conflito o serviço ainda pode gravar a
+            // recusa, e a concessão, o voucher e a auditoria que não gravaram seriam inseridos de novo junto com ela.
+            context.ChangeTracker.Clear();
             return false;
         }
     }

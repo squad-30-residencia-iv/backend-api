@@ -7,14 +7,15 @@
 ## 📌 Contexto Geral
 
 - **Sprint:** Sprint 1
-- **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`) e a emissão do lote (GH-079): o job gera os vouchers no início da vigência; campanha com grupo sai do motor do PDV. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
-- **Última atualização:** 2026-11-30 (GH-079, emissão do lote).
+- **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`), a emissão do lote (GH-079) e o contexto limpo depois do conflito de gravação (issue #71, QUA-02). O job gera os vouchers no início da vigência; campanha com grupo sai do motor do PDV. No conflito de índice único, a concessão e o resgate limpam o contexto antes da gravação seguinte. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
+- **Última atualização:** 2026-11-30 (GH-079, emissão do lote; issue #71, QUA-02: contexto limpo depois do conflito de gravação).
 - **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. A spec `GH-023-base-motor-e-decisoes.md` continua em `completed/`, mas o corpo ainda diz Draft e descreve a `CampaignCondition` removida; vale a nota do topo e a spec `GH-023-reconciliar-condicoes-e-corrigir-main.md`. O modelo de condições em vigor é o da US-01.4.
 
 ---
 
 ## 🚧 Tarefas em Andamento
 
+- [x] [SQUAD-2] Issue #71, QUA-02 (fatia 4 da fila da auditoria): spec `completed/GH-071-conflito-de-gravacao.md`. No conflito de índice único, `TrySaveChangesAsync` da concessão e do resgate limpa o contexto, e a gravação seguinte não reinsere a tentativa perdida (antes: `500` raro).
 - [x] [SQUAD-2] Issue #77 (tags de campanha, parte do backend): spec `completed/GH-077-tags-de-campanha.md`. A escolha entre lista fechada e texto livre ainda depende do PO (PA-1); a spec segue a lista fechada por rede.
 - [ ] [SQUAD-2] Avisar o frontend (issue #77): cadastro em `/api/v1/campaign-tags` (administrador), `PUT /campaigns/{id}/tags` (até 5, em qualquer status), `tags` no `CampaignResponse` e o filtro `GET /campaigns?tagId=`.
 - [x] [SQUAD-2] Issue #75 (público restrito no portal, parte do backend): spec `completed/GH-075-publico-restrito-no-portal.md`.
@@ -103,6 +104,7 @@
   - **Aprovação:** se o status efetivo já é `Active`, `ApproveAsync` emite uma vez depois do `SaveChanges`. Agendada fica para o job.
   - **Trilha:** eventos `Issued` e `Confirmed` com autor nulo (o portal lê "Sistema"). Auditoria `VoucherIssued` com ator `Application` e id vazio.
   - **Testes:** `BatchIssuanceTests` (6) passou. Na suíte completa, `RedemptionConcurrencyTests` falhou uma vez sob carga do SQLite e passou isolado; não é regressão do filtro de grupos.
+- **Issue #71: QUA-02, conflito de gravação (2026-11-30).** Spec `completed/GH-071-conflito-de-gravacao.md`. `ConcessionRepository` e `RedemptionRepository` chamam `ChangeTracker.Clear()` quando o `SaveChanges` bate no índice único da transação. Depois do conflito, a recusa da concessão ou a reavaliação do resgate grava só o que é dela. Testes em `WriteConflictTests` (falham sem a correção).
 - **Issue #77: tags de campanha, parte do backend (2026-11-26).** Spec `completed/GH-077-tags-de-campanha.md`.
   - **Cadastro por rede:** `GET/POST /api/v1/campaign-tags`, `PUT/DELETE /{id}` (o `DELETE` inativa). Nome de 1 a 40 caracteres, único na rede sem diferenciar maiúsculas. Escrita do administrador; leitura de analista e gestor.
   - **Na campanha:** `PUT /campaigns/{id}/tags`, até 5, **em qualquer status** (a tag só agrupa). A tag inativada continua aparecendo com `isActive: false` e não pode ser aplicada de novo.
