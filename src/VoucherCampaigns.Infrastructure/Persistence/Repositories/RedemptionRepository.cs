@@ -143,6 +143,9 @@ public class RedemptionRepository(AppDbContext context) : IRedemptionRepository
         }
         catch (DbUpdateException exception) when (ConstraintSave.IsUniqueViolation(exception))
         {
+            // A tentativa perdida sai do contexto (spec GH-071, QUA-02): o serviço reavalia o voucher e pode gravar de novo,
+            // e o resgate, o evento e a auditoria que não gravaram seriam inseridos outra vez.
+            context.ChangeTracker.Clear();
             return false;
         }
     }

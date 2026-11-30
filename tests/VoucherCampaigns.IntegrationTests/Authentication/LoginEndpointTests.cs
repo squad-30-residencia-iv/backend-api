@@ -20,12 +20,12 @@ public class LoginEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<TokenResponse>();
+        var body = await response.Content.ReadFromJsonAsync<SessionResponse>();
 
         Assert.NotNull(body);
         Assert.Equal(3600, body.ExpiresIn);
 
-        var token = new JsonWebToken(body.Token);
+        var token = new JsonWebToken(TestAuth.ReadSessionCookie(response));
 
         Assert.True(Guid.TryParse(token.Subject, out _));
         Assert.Equal(role, token.GetClaim(AuthClaimTypes.Role).Value);
@@ -47,10 +47,10 @@ public class LoginEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
-        var body = await response.Content.ReadFromJsonAsync<TokenResponse>();
+        var body = await response.Content.ReadFromJsonAsync<SessionResponse>();
         Assert.NotNull(body);
 
-        var token = new JsonWebToken(body.Token);
+        var token = new JsonWebToken(TestAuth.ReadSessionCookie(response));
 
         Assert.Equal(Roles.Administrador, token.GetClaim(AuthClaimTypes.Role).Value);
         Assert.False(token.TryGetClaim(AuthClaimTypes.NetworkId, out _));

@@ -288,6 +288,7 @@ public class CampaignServiceTests
             new NoCustomerGroups(),
             new NoCustomerGroupStore(),
             new NoCampaignTags(),
+            new NoBatchIssuer(),
             new FixedTimeProvider(now ?? Now));
 
     private sealed class NoCampaignTags : ICampaignTagRepository
@@ -503,6 +504,16 @@ public class CampaignServiceTests
         public Task<IReadOnlyDictionary<Guid, int>> CountMembersAsync(IReadOnlyCollection<Guid> groupIds, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyDictionary<Guid, int>>(new Dictionary<Guid, int>());
         public Task<int> CountDistinctDocumentsAsync(IReadOnlyCollection<Guid> groupIds, CancellationToken cancellationToken) => Task.FromResult(0);
         public Task<IReadOnlyDictionary<Guid, int>> CountDistinctByCampaignAsync(IReadOnlyCollection<Guid> campaignIds, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyDictionary<Guid, int>>(new Dictionary<Guid, int>());
+        public Task<IReadOnlyList<string>> ListActiveMemberDocumentsAsync(Guid campaignId, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
+    }
+
+    private sealed class NoBatchIssuer : IBatchIssuer
+    {
+        public Task<IReadOnlyList<Guid>> DueCampaignIdsAsync(DateTime utcNow, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Guid>>([]);
+
+        public Task<int> IssueCampaignAsync(Guid campaignId, DateTime utcNow, CancellationToken cancellationToken) =>
+            Task.FromResult(0);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

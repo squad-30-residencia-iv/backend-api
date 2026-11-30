@@ -44,7 +44,8 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
             .Where(campaign => campaign.NetworkId == networkId
                 && MaybeInForce.Contains(campaign.Status)
                 && campaign.StartsAt <= utcNow
-                && campaign.EndsAt > endedBefore)
+                && campaign.EndsAt > endedBefore
+                && !campaign.CustomerGroups.Any())
             .Include(campaign => campaign.Network)
             .Include(campaign => campaign.Items.OrderBy(item => item.Id))
             .Include(campaign => campaign.Conditions.OrderBy(condition => condition.Id))
@@ -55,6 +56,33 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Guid>> GetDueBatchCampaignIdsAsync(DateTime utcNow, CancellationToken cancellationToken)
+    {
+        var endedBefore = utcNow.AddMinutes(-1);
+
+        return await context.Campaigns.AsNoTracking()
+            .Where(campaign =>
+                (campaign.Status == CampaignStatus.Scheduled || campaign.Status == CampaignStatus.Active)
+                && campaign.StartsAt <= utcNow
+                && campaign.EndsAt > endedBefore
+                && campaign.CustomerGroups.Any()
+                && (campaign.TotalVoucherLimit == null
+                    || campaign.IssuedVouchers + campaign.ReservedVouchers < campaign.TotalVoucherLimit))
+            .OrderBy(campaign => campaign.StartsAt)
+            .ThenBy(campaign => campaign.Id)
+            .Select(campaign => campaign.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<Guid?> FindFirstActiveEstablishmentIdAsync(Guid networkId, CancellationToken cancellationToken) =>
+        context.Establishments.AsNoTracking()
+            .Where(establishment => establishment.IsActive && establishment.Region!.NetworkId == networkId)
+            .OrderBy(establishment => establishment.Id)
+            .Select(establishment => (Guid?)establishment.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public void DetachTracked() => context.ChangeTracker.Clear();
 
     public async Task<IReadOnlySet<Guid>> GetCampaignsListingCustomerAsync(
         IReadOnlyCollection<Guid> campaignIds, string customerDocument, CancellationToken cancellationToken)
@@ -287,7 +315,9 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
         }
         catch (DbUpdateException exception) when (ConstraintSave.IsUniqueViolation(exception))
         {
-            // As entidades ficam marcadas como novas no contexto; quem chamou não grava de novo nesta requisição.
+            // A tentativa perdida sai do contexto (spec GH-071, QUA-02): depois do conflito o serviço ainda pode gravar a
+            // recusa, e a concessão, o voucher e a auditoria que não gravaram seriam inseridos de novo junto com ela.
+            context.ChangeTracker.Clear();
             return false;
         }
     }
