@@ -90,6 +90,15 @@ public class Campaign
     /// <summary>Grupos eleitos do lote (spec GH-072). Vazio na geração automática.</summary>
     public ICollection<CampaignCustomerGroup> CustomerGroups { get; set; } = [];
 
+    /// <summary>Campanha em lote: tem grupos de clientes (GH-072) e sai do motor do PDV (GH-079). Exige os grupos carregados.</summary>
+    public bool IsBatch => CustomerGroups.Count > 0;
+
+    /// <summary>
+    /// Instante UTC em que a emissão do lote terminou (spec GH-079, D-2): todos os CPFs atendidos ou a campanha esgotada.
+    /// Null enquanto não emitiu ou se a passagem foi interrompida.
+    /// </summary>
+    public DateTime? BatchIssuedAt { get; set; }
+
     /// <summary>Tags de agrupamento (spec GH-077); mudam em qualquer status.</summary>
     public ICollection<CampaignTagLink> TagLinks { get; set; } = [];
 

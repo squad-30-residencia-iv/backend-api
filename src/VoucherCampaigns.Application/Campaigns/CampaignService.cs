@@ -30,6 +30,7 @@ public class CampaignService(
     ICustomerGroupService customerGroups,
     ICustomerGroupRepository customerGroupStore,
     ICampaignTagRepository campaignTags,
+    IBatchIssuer batchIssuer,
     TimeProvider timeProvider) : ICampaignService
 {
     public async Task<CampaignResponse> CreateAsync(CreateCampaignRequest request, CancellationToken cancellationToken)
@@ -156,6 +157,16 @@ public class CampaignService(
         var statusEvent = campaign.Approve(currentUser.UserId, utcNow);
         RecordStatusChange(campaign, statusEvent, AuditEventTypes.CampaignApproved);
         await SaveGuardedAsync(campaign, cancellationToken);
+
+        // Lote aprovado já em vigor (spec GH-079): emite agora, com o mesmo código do job, em vez de esperar o próximo ciclo.
+        if (campaign.IsBatch && campaign.EffectiveStatus(utcNow) == CampaignStatus.Active)
+        {
+            await batchIssuer.IssueAsync(campaign.Id, utcNow, cancellationToken);
+
+            // Os contadores mudaram por comando direto no banco: a entidade rastreada ficou com os antigos.
+            return await MapStoredAsync(campaign.Id, utcNow, cancellationToken);
+        }
+
         return await RespondAsync(campaign, campaign.Network!, utcNow, cancellationToken);
     }
 

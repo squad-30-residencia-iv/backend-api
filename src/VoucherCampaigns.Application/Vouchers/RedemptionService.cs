@@ -198,7 +198,7 @@ public class RedemptionService(
     {
         var campaign = voucher.Campaign ?? throw VoucherMapper.MissingNavigation(nameof(Voucher.Campaign));
         var target = voucher.Item ?? throw VoucherMapper.MissingNavigation(nameof(Voucher.Item));
-        var concession = voucher.Concession ?? throw VoucherMapper.MissingNavigation(nameof(Voucher.Concession));
+        var concession = VoucherMapper.ConcessionOf(voucher);
 
         // As janelas de resgate valem no fuso da rede (GH-070, D-3).
         var networkLocalNow = NetworkTime.ToLocal(context.UtcNow, VoucherMapper.TimeZoneOf(campaign)).DateTime;

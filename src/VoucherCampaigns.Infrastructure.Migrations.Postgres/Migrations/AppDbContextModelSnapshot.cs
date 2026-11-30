@@ -99,6 +99,10 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("audience_type");
 
+                    b.Property<DateTime?>("BatchIssuedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("batch_issued_at");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -1312,7 +1316,6 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                         .HasColumnName("cancelled_at");
 
                     b.Property<string>("Channel")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("channel");
@@ -1323,7 +1326,7 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(12)")
                         .HasColumnName("code");
 
-                    b.Property<Guid>("ConcessionId")
+                    b.Property<Guid?>("ConcessionId")
                         .HasColumnType("uuid")
                         .HasColumnName("concession_id");
 
@@ -1341,7 +1344,7 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("discarded_at");
 
-                    b.Property<Guid>("EstablishmentId")
+                    b.Property<Guid?>("EstablishmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("establishment_id");
 
@@ -1803,7 +1806,6 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                         .WithOne("Voucher")
                         .HasForeignKey("VoucherCampaigns.Domain.Vouchers.Voucher", "ConcessionId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_vouchers_concessions_concession_id");
 
                     b.Navigation("Campaign");

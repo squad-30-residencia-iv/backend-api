@@ -30,6 +30,7 @@ Objetivo: chegar o quanto antes a uma **base útil** (campanha configurada, apro
 | Issue #66 Ajustes do cliente e auditoria urgente | ✅ Na `staging` (PR #67) e na `main` (PR #64, 2026-11-20) | Validade só em dias, lojas e produtos em lote, limite por CPF atômico, SEC-01, 02, 04, 06, 07, 08 e 21 |
 | Issue #68 Desconto único e alvo por código | ✅ Na `staging` (PR #69) e na `main` (PR #64, 2026-11-20) | Um desconto por campanha, `productCode` e até 1.000 alvos |
 | Issue #70 Restrições no resgate | ✅ Na `staging` (PR #72) e na `main` (PR #64, 2026-11-20) | Alvos de resgate e janelas de dias e horários |
+| Issue #79 Emissão do lote na virada da vigência | 🔄 PR para a `staging` (2026-11-30) | Job e aprovação já vigente emitem para a união dos CPFs dos grupos (GH-072); campanha em lote fora do motor do PDV (spec `GH-079`) |
 | Issue #71 Endurecimento, fatia 1 | ✅ Na `staging` (PR #73) e na `main` (PR #64, 2026-11-20) | SEC-03, SEC-05, PERF-01 a 03, trilha resumida e `Sunset` da rota antiga; a issue segue aberta para as fatias seguintes |
 
 ---
@@ -212,6 +213,7 @@ Ciclo SDD já usado nas US-02.5 e US-01.1 (`docs/prompts/` e `agents.md`):
 - [x] Issue #68: respostas do cliente aos PAs da `GH-066`. Desconto único por campanha, alvo pelo código do produto e até 1.000 alvos. Spec `GH-068`, na `staging` pelo PR #69 (2026-11-19).
 - [x] Restrições na etapa de resgate (PA-1 da `GH-068`): issue #70, spec `GH-070`. Alvos de resgate e janelas de dias e horários.
 - [x] Issue #71, fatia 1: achados médios da auditoria (SEC-03, SEC-05, PERF-01 a PERF-03, trilha e `Sunset` da rota antiga), spec `GH-071`.
+- [x] Issue #79: emissão do lote na virada da vigência, spec `GH-079`.
 - [ ] Issue #71, fatias seguintes: achados de severidade baixa e informativa, antes do deploy público.
 - [ ] US-01.7 edição da campanha após entrar em vigor (RN03b, RN02a)
 - [ ] Issue #57: pontos em aberto da spec `GH-045` (PA-4 a PA-14)

@@ -82,8 +82,10 @@ public class ReportService(
             .Take(5)
             .ToList();
 
+        // O voucher do lote não foi emitido em loja (spec GH-079, D-8): conta nos totais, não no corte por região.
         var regions = filtered
-            .GroupBy(entry => (entry.Row.RegionId, entry.Row.RegionName))
+            .Where(entry => entry.Row.RegionId is not null)
+            .GroupBy(entry => (RegionId: entry.Row.RegionId!.Value, RegionName: entry.Row.RegionName!))
             .Select(group =>
             {
                 var groupIssued = group.Count();

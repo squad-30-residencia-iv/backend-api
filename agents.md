@@ -119,7 +119,14 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 - `PUT /{id}` atualiza nome e `isActive` (reativar com `true`). `DELETE` inativa. `PUT /{id}/members` substitui a lista (1 a 10.000 CPFs, tudo ou nada). `GET /{id}/members` pagina, só administrador.
 - `POST /customer-groups/preview` conta a união de CPFs dos grupos ativos da rede.
 - `PUT /campaigns/{id}/customer-groups` no rascunho (`ManageCampaigns`). Lista vazia = sem lote. Grupo de outra rede → 403; inativo ou inexistente → 422. Duplicar copia os vínculos. `Submit` recusa se união × `perCustomerVoucherLimit` passa de `totalVoucherLimit`.
-- Resposta da campanha traz id, nome e `uniqueCustomerCount`, nunca os CPFs. Esta fatia não emite voucher.
+- Resposta da campanha traz id, nome e `uniqueCustomerCount`, nunca os CPFs.
+
+### [Skill] Emissão do lote (GH-079)
+
+- Campanha em lote = campanha com grupos (`Campaign.IsBatch`). `BatchIssuer` (Application) emite; `BatchIssuanceService` (Api) chama `IssueDueAsync` a cada `Vouchers:BatchIssuanceSeconds`; `CampaignService.ApproveAsync` chama `IssueAsync` quando a aprovada já está ativa.
+- Uma transação por voucher: `LockCampaignAsync`, recontagem do CPF (`CountCustomerVouchersInCampaignAsync`), `TryReserveAsync` e `ConsumeReservationAsync`. `TargetSoldOut` deixa a reserva da campanha feita: a transação descartada a desfaz, por isso cada tentativa de alvo tem a sua.
+- O voucher do lote não tem `ConcessionId`, `EstablishmentId` nem `Channel`. Para ler a concessão de um voucher, use `VoucherMapper.ConcessionOf`; não acesse `voucher.Concession` direto.
+- `GetApprovedCampaignsAsync` exclui campanhas com grupos. Nos testes de integração o job fica desligado (`ApiFactory`); chame `IBatchIssuer` com o relógio fixo.
 
 ### [Skill] CORS do portal
 

@@ -288,7 +288,17 @@ public class CampaignServiceTests
             new NoCustomerGroups(),
             new NoCustomerGroupStore(),
             new NoCampaignTags(),
+            new NoBatchIssuer(),
             new FixedTimeProvider(now ?? Now));
+
+    /// <summary>Nenhuma campanha destes testes é em lote; a emissão tem testes de integração (spec GH-079).</summary>
+    private sealed class NoBatchIssuer : IBatchIssuer
+    {
+        public Task<int> IssueDueAsync(DateTime utcNow, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<BatchIssueResult> IssueAsync(Guid campaignId, DateTime utcNow, CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
+    }
 
     private sealed class NoCampaignTags : ICampaignTagRepository
     {

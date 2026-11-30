@@ -21,6 +21,9 @@ public static class AuditEventTypes
     public const string VoucherCancelled = "VoucherCancelled";
     public const string VoucherIssuanceRefused = "VoucherIssuanceRefused";
 
+    /// <summary>Passagem concluída da emissão do lote (spec GH-079, D-7); autor <see cref="AuditActorType.System"/>.</summary>
+    public const string CampaignBatchIssued = "CampaignBatchIssued";
+
     /// <summary>Resgate (spec GH-049): utilização consumida, recusa com o motivo e estorno.</summary>
     public const string VoucherRedeemed = "VoucherRedeemed";
     public const string VoucherRedemptionRefused = "VoucherRedemptionRefused";

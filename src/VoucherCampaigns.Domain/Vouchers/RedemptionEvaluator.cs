@@ -19,7 +19,7 @@ public static class RedemptionEvaluator
         Voucher voucher,
         Campaign campaign,
         CampaignItem target,
-        Concession concession,
+        Concession? concession,
         Purchase purchase,
         Establishment store,
         ChannelType channel,
@@ -36,7 +36,8 @@ public static class RedemptionEvaluator
 
         switch (voucher.EffectiveStatus(utcNow))
         {
-            case VoucherStatus.Provisional when !string.Equals(concession.TransactionId, transactionId, StringComparison.Ordinal):
+            // Só o provisório tem concessão a comparar; o voucher do lote nasce disponível (GH-079).
+            case VoucherStatus.Provisional when !string.Equals(concession?.TransactionId, transactionId, StringComparison.Ordinal):
                 return RedemptionRefusal.NotConfirmed;
             case VoucherStatus.Provisional when !campaign.AllowUseInSamePurchase:
                 return RedemptionRefusal.SamePurchaseNotAllowed;

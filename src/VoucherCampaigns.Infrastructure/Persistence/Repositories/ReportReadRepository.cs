@@ -11,16 +11,19 @@ public class ReportReadRepository(AppDbContext context) : IReportReadRepository
         var rows = await (
             from voucher in context.Vouchers.AsNoTracking()
             join campaign in context.Campaigns.AsNoTracking() on voucher.CampaignId equals campaign.Id
-            join establishment in context.Establishments.AsNoTracking() on voucher.EstablishmentId equals establishment.Id
-            join region in context.Regions.AsNoTracking() on establishment.RegionId equals region.Id
+            // Left join: o voucher do lote não tem loja (spec GH-079, D-5) e continua nos totais.
+            join establishment in context.Establishments.AsNoTracking() on voucher.EstablishmentId equals establishment.Id into stores
+            from establishment in stores.DefaultIfEmpty()
+            join region in context.Regions.AsNoTracking() on establishment!.RegionId equals region.Id into regions
+            from region in regions.DefaultIfEmpty()
             where voucher.NetworkId == networkId
             select new ReportVoucherRow(
                 voucher.Id,
                 campaign.Id,
                 campaign.Name,
-                establishment.Id,
-                region.Id,
-                region.Name,
+                voucher.EstablishmentId,
+                region == null ? null : region.Id,
+                region == null ? null : region.Name,
                 voucher.IssuedAt,
                 voucher.Status,
                 voucher.UsesCount,

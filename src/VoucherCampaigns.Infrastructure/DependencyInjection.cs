@@ -66,6 +66,8 @@ public static class DependencyInjection
         services.AddScoped<IAuditTrail, AuditTrail>();
         services.AddScoped<IConcessionRepository, ConcessionRepository>();
         services.AddScoped<IReservationReleaser, ReservationReleaser>();
+        services.AddScoped<IBatchIssuanceRepository, BatchIssuanceRepository>();
+        services.AddScoped<IBatchIssuer, BatchIssuer>();
         services.AddScoped<IRedemptionRepository, RedemptionRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
         services.AddScoped<IRedemptionReverser, RedemptionReverser>();
@@ -99,7 +101,8 @@ public static class DependencyInjection
         var options = new VoucherOptions
         {
             ReservationMinutes = ReadInt(section, nameof(VoucherOptions.ReservationMinutes), VoucherOptions.DefaultReservationMinutes),
-            ReservationSweepSeconds = ReadInt(section, nameof(VoucherOptions.ReservationSweepSeconds), VoucherOptions.DefaultReservationSweepSeconds)
+            ReservationSweepSeconds = ReadInt(section, nameof(VoucherOptions.ReservationSweepSeconds), VoucherOptions.DefaultReservationSweepSeconds),
+            BatchIssuanceSeconds = ReadInt(section, nameof(VoucherOptions.BatchIssuanceSeconds), VoucherOptions.DefaultBatchIssuanceSeconds)
         };
 
         options.Validate();

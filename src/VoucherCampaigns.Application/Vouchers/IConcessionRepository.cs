@@ -45,7 +45,8 @@ public interface IConcessionRepository
     /// <summary>
     /// Campanhas aprovadas da rede que podem estar em vigor agora (spec GH-071, D-3; PERF-01): status gravado agendada,
     /// ativa ou pausada e vigência que contém <paramref name="utcNow"/>. Com itens, condições, escopo e rede, sem
-    /// rastreamento. O filtro é um pré-corte no banco; o status efetivo continua no domínio.
+    /// rastreamento. O filtro é um pré-corte no banco; o status efetivo continua no domínio. Campanhas em lote (com grupos)
+    /// ficam de fora: são emitidas pelo job da virada da vigência (spec GH-079).
     /// </summary>
     Task<IReadOnlyList<Campaign>> GetApprovedCampaignsAsync(Guid networkId, DateTime utcNow, CancellationToken cancellationToken);
 

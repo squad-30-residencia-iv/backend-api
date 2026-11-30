@@ -7,8 +7,8 @@
 ## 📌 Contexto Geral
 
 - **Sprint:** Sprint 1
-- **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`): cadastro por rede, vínculo no rascunho e teto do lote na submissão. Ainda **não emite** voucher na virada da vigência; o motor do PDV segue automático. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: job de emissão do lote, fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
-- **Última atualização:** 2026-11-23 (GH-072 na `staging` local).
+- **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`): cadastro por rede, vínculo no rascunho e teto do lote na submissão. A emissão do lote na virada da vigência (GH-079) está na branch `task/emissao-do-lote-na-virada-da-vigencia`, com PR para a `staging`: o job emite para a união dos CPFs dos grupos e a campanha em lote sai do motor do PDV. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
+- **Última atualização:** 2026-11-30 (GH-079, emissão do lote).
 - **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. A spec `GH-023-base-motor-e-decisoes.md` continua em `completed/`, mas o corpo ainda diz Draft e descreve a `CampaignCondition` removida; vale a nota do topo e a spec `GH-023-reconciliar-condicoes-e-corrigir-main.md`. O modelo de condições em vigor é o da US-01.4.
 
 ---
@@ -21,7 +21,11 @@
 - [ ] [SQUAD-2] Avisar o frontend (issue #75): `GET /api/v1/eligibility/criteria` traz os tipos de critério, campos, limites e os atributos do satélite, para montar o formulário do público restrito; categoria inexistente no critério "comprou a categoria" passa de `400` para `422 CAMPAIGN_AUDIENCE_CATEGORY_NOT_FOUND`, com `field`. Levar ao Bruno ou ao PO a diferença entre lista de CPFs do público e grupos de clientes (PA-1 da spec).
 - [x] [SQUAD-2] GH-072 grupos de clientes: CRUD em `/api/v1/customer-groups`, membros, prévia da união, `PUT /campaigns/{id}/customer-groups` e teto no `Submit`. Spec `completed/GH-072-grupos-de-clientes.md`. Commit `d493767` na `staging`. Sem emissão automática nem job de vigência.
 - [ ] [SQUAD-2] Abrir PR de GH-072 (`staging`) para a remota. O portal já consome as rotas (US-030): listar sem `activeOnly`, membros no `PUT`, reativar com `isActive: true`.
-- [ ] [SQUAD-2] Emissão do lote na virada da vigência (fora desta fatia): job + vouchers por CPF dos grupos.
+- [x] [SQUAD-2] Issue #79 (emissão do lote na virada da vigência): spec `completed/GH-079-emissao-do-lote.md`. PR para a `staging`.
+- [ ] [SQUAD-2] Avisar o frontend (issue #79): os vouchers da campanha em lote nascem no início da vigência (ou na aprovação, se ela já está em vigor), sem rota nova; `issuedVouchers` sobe sozinho; o detalhe do voucher mostra "Emissão em lote" no lugar da loja e do canal. Falta o texto na revisão do portal (PA-3 da spec).
+- [ ] [SQUAD-2] Avisar o PDV (issue #79): a compra numa campanha em lote não concede (`NotGranted`, `NoCampaignMatched`); o voucher do lote aparece na lista do cliente e é resgatado como qualquer outro, com `concessionId` e `transactionId` nulos.
+- [ ] [SQUAD-2] Pontos em aberto da spec GH-079: grupo inativado depois do vínculo ainda entra na emissão (PA-1), lote grande na aprovação (PA-2) e o local dos eventos no histórico do portal (PA-4).
+- [ ] [SQUAD-2] Teste intermitente: dois testes de `ConcessionConcurrencyTests` falharam uma vez na suíte completa em SQLite (2026-11-30, máquina carregada); passaram sozinhos três vezes e na suíte refeita. Capturar o log na próxima ocorrência.
 - [x] [SQUAD-2] Issue #50 / EP-03 (fatias 1–4): consulta de vouchers e histórico no portal, contadores redeemed/expired na campanha, relatórios overview/catalog e leitura de `audit_entries`. Specs em `completed/GH-050-*`, `US-03.1-*`, `US-03.4-*`. Branch `feat/EP-03-acompanhamento-portal` (`8a28bef`).
 - [ ] [SQUAD-2] Abrir PR de `feat/EP-03-acompanhamento-portal` para `staging` e mesclar (entrega do MVP de acompanhamento).
 - [x] [SQUAD-2] Avisar o frontend: novas rotas `GET /api/v1/vouchers`, `GET /api/v1/reports/overview|catalog`, `GET /api/v1/audit-entries`; `CampaignResponse` ganhou `redeemedVouchers` e `expiredVouchers` — portal na US-025 (`feat/integracao-acompanhamento-api`).
@@ -94,6 +98,12 @@
 
 ## ✅ Últimas Entregas Concluídas
 
+- **Issue #79: emissão do lote na virada da vigência (2026-11-30).** Spec `completed/GH-079-emissao-do-lote.md`.
+  - **Job:** `BatchIssuanceService` a cada `Vouchers:BatchIssuanceSeconds` (padrão 60, 0 desliga) chama `IBatchIssuer.IssueDueAsync`. A aprovação de campanha em lote já em vigor emite na hora, com o mesmo código.
+  - **Emissão:** para a união dos CPFs dos grupos, `perCustomerVoucherLimit` vouchers disponíveis por CPF, até o teto e a cota dos alvos; validade a partir da emissão. Uma transação por voucher: trava a campanha, reconta o CPF e reserva, então repetir a passagem não duplica. `campaigns.batch_issued_at` marca o fim.
+  - **Motor do PDV:** a campanha com grupos fica de fora da concessão; a sem grupos continua igual.
+  - **Voucher sem venda:** `concession_id`, `establishment_id` e `channel` aceitam nulo (migração `BatchIssuance` nos dois bancos). Resgate, satélite, portal e relatório foram ajustados.
+  - **Auditoria:** `Issued` por voucher e um `CampaignBatchIssued` por passagem concluída, autor `System`.
 - **Issue #77: tags de campanha, parte do backend (2026-11-26).** Spec `completed/GH-077-tags-de-campanha.md`.
   - **Cadastro por rede:** `GET/POST /api/v1/campaign-tags`, `PUT/DELETE /{id}` (o `DELETE` inativa). Nome de 1 a 40 caracteres, único na rede sem diferenciar maiúsculas. Escrita do administrador; leitura de analista e gestor.
   - **Na campanha:** `PUT /campaigns/{id}/tags`, até 5, **em qualquer status** (a tag só agrupa). A tag inativada continua aparecendo com `isActive: false` e não pode ser aplicada de novo.
@@ -173,6 +183,7 @@
 
 ## ⚠️ Bloqueios & Decisões Recentes
 
+- **Campanha em lote (GH-079, 2026-11-30):** é a campanha com grupos de clientes. Recebe os vouchers no início da vigência, pelo job ou na aprovação já vigente, e não entra no motor do PDV. Condições de geração e público restrito não se aplicam a ela. Os grupos são lidos no momento da emissão.
 - **Demo PDV / smoke (2026-11-16):** o “PDV” é a API satélite (`pdv-demo`). Validação local: `python scripts/smoke/motor.py http://localhost:5026` (sem `-I` no Windows; instalar `tzdata` se faltar fuso) e Postman (`/satellite/token` → concessions → confirm → check → redemptions). `transactionId` novo a cada emissão/compra de resgate.
 - **Datas de campanha:** sem fuso no request, interpretadas no fuso da rede; "agora" via `TimeProvider`, comparado na precisão de minuto. Herança de fuso por região/loja e moeda ficam para a US-02.6.
 - **Concessão (2026-11-09):** uma compra usa uma única campanha (D1). Se mais de uma servir, vence a de maior benefício naquela compra; no empate, a que termina primeiro; se ainda empatar, a aprovada primeiro. O satélite envia o CPF, os dados exigidos pelas condições (D4) e a quantidade de compras (D2). A plataforma não guarda o histórico de compras.

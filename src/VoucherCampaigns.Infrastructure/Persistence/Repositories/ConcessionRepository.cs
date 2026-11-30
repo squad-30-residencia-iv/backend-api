@@ -44,7 +44,9 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
             .Where(campaign => campaign.NetworkId == networkId
                 && MaybeInForce.Contains(campaign.Status)
                 && campaign.StartsAt <= utcNow
-                && campaign.EndsAt > endedBefore)
+                && campaign.EndsAt > endedBefore
+                // A campanha em lote é emitida pelo job (spec GH-079): no PDV o cliente ganharia de novo.
+                && !context.CampaignCustomerGroups.Any(link => link.CampaignId == campaign.Id))
             .Include(campaign => campaign.Network)
             .Include(campaign => campaign.Items.OrderBy(item => item.Id))
             .Include(campaign => campaign.Conditions.OrderBy(condition => condition.Id))
@@ -109,9 +111,11 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
         await context.Vouchers.AsNoTracking()
             .Where(voucher => voucher.Status == VoucherStatus.Provisional
                 && voucher.ReservedUntil <= utcNow
-                && (networkId == null || voucher.NetworkId == networkId))
+                && (networkId == null || voucher.NetworkId == networkId)
+                && voucher.ConcessionId != null)
             .OrderBy(voucher => voucher.ReservedUntil)
-            .Select(voucher => new ExpiredReservation(voucher.Id, voucher.CampaignId, voucher.CampaignItemId, voucher.ConcessionId))
+            // Provisório sempre vem de uma concessão do PDV; só o lote não tem (GH-079).
+            .Select(voucher => new ExpiredReservation(voucher.Id, voucher.CampaignId, voucher.CampaignItemId, voucher.ConcessionId!.Value))
             .ToListAsync(cancellationToken);
 
     public async Task<IConcessionTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
@@ -163,9 +167,10 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
         await context.Vouchers.AsNoTracking()
             .Where(voucher => voucher.CampaignId == campaignId
                 && voucher.Status == VoucherStatus.Provisional
-                && voucher.ReservedUntil > utcNow)
+                && voucher.ReservedUntil > utcNow
+                && voucher.ConcessionId != null)
             .OrderBy(voucher => voucher.Id)
-            .Select(voucher => new LiveProvisionalVoucher(voucher.Id, voucher.CampaignId, voucher.CampaignItemId, voucher.ConcessionId))
+            .Select(voucher => new LiveProvisionalVoucher(voucher.Id, voucher.CampaignId, voucher.CampaignItemId, voucher.ConcessionId!.Value))
             .ToListAsync(cancellationToken);
 
     public async Task<int> CancelAvailableVouchersAsync(Guid campaignId, DateTime utcNow, CancellationToken cancellationToken)

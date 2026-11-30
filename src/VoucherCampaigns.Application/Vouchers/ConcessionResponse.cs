@@ -17,6 +17,8 @@ public record ConcessionResponse(
 /// <param name="Status">Status efetivo: <c>Provisional</c>, <c>Available</c>, <c>Redeemed</c>, <c>Expired</c>, <c>Cancelled</c> ou <c>Discarded</c>.</param>
 /// <param name="ValidUntil">Último instante de validade, inclusivo.</param>
 /// <param name="AllowUseInSamePurchase">Se a campanha permite usar o voucher na compra que o gerou (US-01.4).</param>
+/// <param name="ConcessionId">Concessão do PDV que gerou o voucher; null no voucher emitido em lote (spec GH-079).</param>
+/// <param name="TransactionId">Transação do PDV que gerou o voucher; null no voucher emitido em lote.</param>
 public record VoucherResponse(
     Guid Id,
     string Code,
@@ -29,8 +31,8 @@ public record VoucherResponse(
     int RemainingUses,
     bool AllowUseInSamePurchase,
     VoucherTargetResponse Target,
-    Guid ConcessionId,
-    string TransactionId);
+    Guid? ConcessionId,
+    string? TransactionId);
 
 /// <summary>Alvo que originou o voucher e o benefício dele (US-01.2).</summary>
 public record VoucherTargetResponse(

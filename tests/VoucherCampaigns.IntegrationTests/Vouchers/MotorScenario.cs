@@ -230,8 +230,8 @@ public record VoucherResponseDto(
     int RemainingUses,
     bool AllowUseInSamePurchase,
     VoucherTargetDto Target,
-    Guid ConcessionId,
-    string TransactionId);
+    Guid? ConcessionId,
+    string? TransactionId);
 
 public record VoucherTargetDto(string TargetType, Guid? CategoryId, Guid? ProductId, string BenefitType, decimal BenefitValue);
 

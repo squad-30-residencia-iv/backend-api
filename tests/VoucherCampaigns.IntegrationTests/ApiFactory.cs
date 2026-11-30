@@ -111,6 +111,8 @@ public class ApiFactory : WebApplicationFactory<Program>
             ["Database:ConnectionString"] = ConnectionString,
             // A varredura de reservas roda por relógio real; nos testes a liberação é chamada pelo próprio fluxo.
             ["Vouchers:ReservationSweepSeconds"] = "0",
+            // O job do lote (spec GH-079) também; os testes chamam IBatchIssuer direto, com o relógio fixo.
+            ["Vouchers:BatchIssuanceSeconds"] = "0",
             // Os testes fazem muitos logins da mesma origem; o limite do login (spec GH-066, D-6) tem teste próprio.
             ["Auth:LoginRateLimit:PermitLimit"] = "100000",
             ["Auth:Satellite:TokenRateLimit:PermitLimit"] = "100000"

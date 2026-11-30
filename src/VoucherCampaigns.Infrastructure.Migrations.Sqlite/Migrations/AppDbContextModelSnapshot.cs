@@ -94,6 +94,10 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("audience_type");
 
+                    b.Property<DateTime?>("BatchIssuedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("batch_issued_at");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
@@ -1307,7 +1311,6 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                         .HasColumnName("cancelled_at");
 
                     b.Property<string>("Channel")
-                        .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("TEXT")
                         .HasColumnName("channel");
@@ -1318,7 +1321,7 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("code");
 
-                    b.Property<Guid>("ConcessionId")
+                    b.Property<Guid?>("ConcessionId")
                         .HasColumnType("TEXT")
                         .HasColumnName("concession_id");
 
@@ -1336,7 +1339,7 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("discarded_at");
 
-                    b.Property<Guid>("EstablishmentId")
+                    b.Property<Guid?>("EstablishmentId")
                         .HasColumnType("TEXT")
                         .HasColumnName("establishment_id");
 
@@ -1798,7 +1801,6 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                         .WithOne("Voucher")
                         .HasForeignKey("VoucherCampaigns.Domain.Vouchers.Voucher", "ConcessionId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_vouchers_concessions_concession_id");
 
                     b.Navigation("Campaign");

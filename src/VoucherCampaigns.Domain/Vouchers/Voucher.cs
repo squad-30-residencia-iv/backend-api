@@ -4,7 +4,10 @@ using VoucherCampaigns.Domain.Organization;
 
 namespace VoucherCampaigns.Domain.Vouchers;
 
-/// <summary>Voucher emitido pelo motor (US-04.3). Nasce provisório e vira disponível na confirmação da venda (RF14c).</summary>
+/// <summary>
+/// Voucher emitido pelo motor (US-04.3). Na concessão do PDV nasce provisório e vira disponível na confirmação da venda
+/// (RF14c); no lote (spec GH-079) nasce disponível, sem concessão, loja nem canal.
+/// </summary>
 public class Voucher
 {
     public Guid Id { get; set; }
@@ -23,7 +26,8 @@ public class Voucher
 
     public CampaignItem? Item { get; set; }
 
-    public Guid ConcessionId { get; set; }
+    /// <summary>Concessão do PDV que gerou o voucher; null no lote (spec GH-079, D-5).</summary>
+    public Guid? ConcessionId { get; set; }
 
     public Concession? Concession { get; set; }
 
@@ -46,9 +50,11 @@ public class Voucher
 
     public int UsesCount { get; set; }
 
-    public Guid EstablishmentId { get; set; }
+    /// <summary>Loja da compra que gerou o voucher; null no lote.</summary>
+    public Guid? EstablishmentId { get; set; }
 
-    public ChannelType Channel { get; set; }
+    /// <summary>Canal da compra que gerou o voucher; null no lote.</summary>
+    public ChannelType? Channel { get; set; }
 
     public DateTime? ConfirmedAt { get; set; }
 

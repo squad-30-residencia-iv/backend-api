@@ -186,7 +186,8 @@ public static class PurchaseParsing
 /// <summary>Voucher como a aplicação satélite o vê, com as datas no fuso da rede.</summary>
 public static class VoucherMapper
 {
-    public static VoucherResponse Map(Voucher voucher, Campaign campaign, CampaignItem item, Concession concession, DateTime utcNow)
+    /// <param name="concession">Concessão do PDV que gerou o voucher; null no lote (spec GH-079, D-5).</param>
+    public static VoucherResponse Map(Voucher voucher, Campaign campaign, CampaignItem item, Concession? concession, DateTime utcNow)
     {
         var timeZone = TimeZoneOf(campaign);
 
@@ -202,8 +203,8 @@ public static class VoucherMapper
             voucher.RemainingUses,
             campaign.AllowUseInSamePurchase,
             new VoucherTargetResponse(item.TargetType.ToString(), item.CategoryId, item.ProductId, item.BenefitType.ToString(), item.BenefitValue),
-            concession.Id,
-            concession.TransactionId);
+            concession?.Id,
+            concession?.TransactionId);
     }
 
     /// <summary>Mapeia pelo que o repositório carregou: campanha (com a rede), alvo e concessão.</summary>
@@ -212,8 +213,12 @@ public static class VoucherMapper
             voucher,
             voucher.Campaign ?? throw MissingNavigation(nameof(Voucher.Campaign)),
             voucher.Item ?? throw MissingNavigation(nameof(Voucher.Item)),
-            voucher.Concession ?? throw MissingNavigation(nameof(Voucher.Concession)),
+            ConcessionOf(voucher),
             utcNow);
+
+    /// <summary>Concessão carregada pelo repositório; null quando o voucher veio do lote, que não tem concessão.</summary>
+    public static Concession? ConcessionOf(Voucher voucher) =>
+        voucher.ConcessionId is null ? null : voucher.Concession ?? throw MissingNavigation(nameof(Voucher.Concession));
 
     public static TimeZoneInfo TimeZoneOf(Campaign campaign) =>
         NetworkTime.Resolve((campaign.Network ?? throw MissingNavigation(nameof(Campaign.Network))).TimeZone);

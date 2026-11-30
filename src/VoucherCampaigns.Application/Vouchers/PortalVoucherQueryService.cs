@@ -82,7 +82,10 @@ public class PortalVoucherQueryService(
         var timeZone = NetworkTime.Resolve(network.TimeZone);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var status = voucher.EffectiveStatus(utcNow);
-        var establishment = await vouchers.FindEstablishmentAsync(voucher.EstablishmentId, cancellationToken);
+        // O voucher do lote não tem loja de origem (spec GH-079, D-5).
+        var establishment = voucher.EstablishmentId is { } storeId
+            ? await vouchers.FindEstablishmentAsync(storeId, cancellationToken)
+            : null;
 
         var listItem = MapListItem(voucher, status, timeZone);
         var benefit = FormatBenefit(item);
@@ -163,21 +166,24 @@ public class PortalVoucherQueryService(
             ? $"{item.BenefitValue.ToString("0.##", PtBr)}%"
             : item.BenefitValue.ToString("C", PtBr);
 
-    private static IReadOnlyList<PortalVoucherScopeItemResponse> BuildScope(Establishment? establishment, ChannelType channel) =>
-    [
-        new("Loja", establishment?.Name ?? establishment?.Code ?? "Loja não encontrada"),
-        new("Canal", channel == ChannelType.Physical ? "Físico" : "Virtual")
-    ];
+    private const string BatchOrigin = "Emissão em lote";
+
+    private static IReadOnlyList<PortalVoucherScopeItemResponse> BuildScope(Establishment? establishment, ChannelType? channel) =>
+        channel is { } type
+            ? [new("Loja", establishment?.Name ?? establishment?.Code ?? "Loja não encontrada"), new("Canal", ChannelLabel(type))]
+            : [new("Loja", BatchOrigin), new("Canal", "Não se aplica")];
 
     private static PortalVoucherEventResponse MapEvent(
         VoucherEvent entry,
         Establishment? establishment,
-        ChannelType channel,
+        ChannelType? channel,
         TimeZoneInfo timeZone)
     {
-        var place = establishment is null
-            ? ChannelLabel(channel)
-            : $"{establishment.Name} · {ChannelLabel(channel)}";
+        var place = channel is not { } type
+            ? BatchOrigin
+            : establishment is null
+                ? ChannelLabel(type)
+                : $"{establishment.Name} · {ChannelLabel(type)}";
 
         return new PortalVoucherEventResponse(
             entry.Id,

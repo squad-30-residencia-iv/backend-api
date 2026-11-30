@@ -52,6 +52,7 @@ builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IAuditQueryService, AuditQueryService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 builder.Services.AddHostedService<ReservationSweepService>();
+builder.Services.AddHostedService<BatchIssuanceService>();
 builder.Services.AddInfrastructure();
 builder.Services.AddApiAuthentication();
 builder.Services.AddLoginRateLimit();
