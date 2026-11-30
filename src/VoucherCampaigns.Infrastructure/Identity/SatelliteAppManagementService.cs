@@ -18,6 +18,10 @@ public class SatelliteAppManagementService(
     public const string ClientIdTakenCode = "SATELLITE_CLIENT_ID_TAKEN";
     public const string ClientIdTakenMessage = "Já existe uma aplicação cadastrada com este identificador.";
     public const string AppNotFoundMessage = "Aplicação satélite não encontrada.";
+    public const string NetworkNotFoundCode = "SATELLITE_APP_NETWORK_NOT_FOUND";
+    public const string NetworkNotFoundMessage = "Rede informada não encontrada";
+    public const string NetworkInactiveCode = "SATELLITE_APP_NETWORK_INACTIVE";
+    public const string NetworkInactiveMessage = "Rede informada está inativa";
 
     public async Task<CreateSatelliteAppResponse> CreateAsync(CreateSatelliteAppRequest request, CancellationToken cancellationToken)
     {
@@ -43,10 +47,20 @@ public class SatelliteAppManagementService(
 
         var normalizedClientId = request.ClientId.Trim().ToLowerInvariant();
 
-        var exists = await db.SatelliteApps.AnyAsync(a => a.ClientId == normalizedClientId, cancellationToken);
-        if (exists)
+        // A rede da aplicação precisa existir e estar ativa (spec GH-071, QUA-01), no padrão do cadastro de região.
+        var networkActive = await db.Networks.AsNoTracking()
+            .Where(network => network.Id == request.NetworkId.Value)
+            .Select(network => (bool?)network.IsActive)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (networkActive is null)
         {
-            throw new BusinessRuleException(ClientIdTakenCode, ClientIdTakenMessage);
+            throw new BusinessRuleException(NetworkNotFoundCode, NetworkNotFoundMessage);
+        }
+
+        if (networkActive == false)
+        {
+            throw new BusinessRuleException(NetworkInactiveCode, NetworkInactiveMessage);
         }
 
         var secret = GenerateSecret();
@@ -65,7 +79,9 @@ public class SatelliteAppManagementService(
         };
 
         db.SatelliteApps.Add(app);
-        await db.SaveChangesAsync(cancellationToken);
+        // O índice único decide o clientId repetido (spec GH-071, QUA-01, D-1): conferir antes e gravar depois deixava
+        // dois cadastros simultâneos passarem na conferência, e o segundo virava 500.
+        await ConstraintSave.SaveAsync(db, ClientIdTakenCode, ClientIdTakenMessage, cancellationToken);
 
         return new CreateSatelliteAppResponse(ToResponse(app), secret);
     }

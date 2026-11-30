@@ -777,6 +777,12 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                         .HasColumnType("character varying(150)")
                         .HasColumnName("name");
 
+                    b.Property<string>("NormalizedCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("normalized_code");
+
                     b.HasKey("Id")
                         .HasName("pk_products");
 
@@ -786,6 +792,9 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasDatabaseName("ix_products_code");
+
+                    b.HasIndex("NormalizedCode")
+                        .HasDatabaseName("ix_products_normalized_code");
 
                     b.ToTable("products", (string)null);
                 });

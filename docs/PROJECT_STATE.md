@@ -8,13 +8,19 @@
 
 - **Sprint:** Sprint 1
 - **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`): cadastro por rede, vínculo no rascunho e teto do lote na submissão. Ainda **não emite** voucher na virada da vigência; o motor do PDV segue automático. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: job de emissão do lote, fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
-- **Última atualização:** 2026-11-23 (GH-072 na `staging` local).
+- **Última atualização:** 2026-11-30 (issue #71, QUA-01 e PERF-04: cadastro de aplicação satélite e busca por código de produto; fatia 4 da fila da auditoria).
 - **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. A spec `GH-023-base-motor-e-decisoes.md` continua em `completed/`, mas o corpo ainda diz Draft e descreve a `CampaignCondition` removida; vale a nota do topo e a spec `GH-023-reconciliar-condicoes-e-corrigir-main.md`. O modelo de condições em vigor é o da US-01.4.
 
 ---
 
 ## 🚧 Tarefas em Andamento
 
+- [x] [SQUAD-2] Issue #71, QUA-01 e PERF-04 (fatia 4 da fila da auditoria): spec `completed/GH-071-cadastro-de-app-e-codigo-de-produto.md`.
+  - Cadastro de aplicação satélite valida a rede (`422 SATELLITE_APP_NETWORK_NOT_FOUND` / `_INACTIVE`).
+  - O `clientId` repetido é decidido pelo índice único (`422`, não mais `500` em pedidos simultâneos).
+  - Busca por código de produto pela coluna nova `products.normalized_code`, indexada (migração `ProductNormalizedCode`).
+- [ ] [SQUAD-2] Avisar o frontend (issue #71, QUA-01): `POST /satellite/apps` pode responder `422 SATELLITE_APP_NETWORK_NOT_FOUND` ou `SATELLITE_APP_NETWORK_INACTIVE` (o seletor já só oferece redes existentes).
+- [ ] [SQUAD-2] Fatia 4 da fila da auditoria que espera a fatia 2: SEC-10 (tempo do login) e SEC-22 (registro de eventos de segurança) mexem no login e na senha, as mesmas áreas da GH-084 e da GH-085.
 - [x] [SQUAD-2] Issue #77 (tags de campanha, parte do backend): spec `completed/GH-077-tags-de-campanha.md`. A escolha entre lista fechada e texto livre ainda depende do PO (PA-1); a spec segue a lista fechada por rede.
 - [ ] [SQUAD-2] Avisar o frontend (issue #77): cadastro em `/api/v1/campaign-tags` (administrador), `PUT /campaigns/{id}/tags` (até 5, em qualquer status), `tags` no `CampaignResponse` e o filtro `GET /campaigns?tagId=`.
 - [x] [SQUAD-2] Issue #75 (público restrito no portal, parte do backend): spec `completed/GH-075-publico-restrito-no-portal.md`.
@@ -94,6 +100,10 @@
 
 ## ✅ Últimas Entregas Concluídas
 
+- **Issue #71: QUA-01 e PERF-04 (2026-11-30).** Spec `completed/GH-071-cadastro-de-app-e-codigo-de-produto.md`.
+  - O cadastro de aplicação satélite exige rede existente e ativa e grava pelo `ConstraintSave` (sem a conferência prévia do `clientId`).
+  - `Product.NormalizedCode` acompanha o `Code` pela própria entidade. `GetProductsByCodesAsync` compara essa coluna indexada em vez de `UPPER(code)`.
+  - A migração preenche os produtos existentes.
 - **Issue #77: tags de campanha, parte do backend (2026-11-26).** Spec `completed/GH-077-tags-de-campanha.md`.
   - **Cadastro por rede:** `GET/POST /api/v1/campaign-tags`, `PUT/DELETE /{id}` (o `DELETE` inativa). Nome de 1 a 40 caracteres, único na rede sem diferenciar maiúsculas. Escrita do administrador; leitura de analista e gestor.
   - **Na campanha:** `PUT /campaigns/{id}/tags`, até 5, **em qualquer status** (a tag só agrupa). A tag inativada continua aparecendo com `isActive: false` e não pode ser aplicada de novo.

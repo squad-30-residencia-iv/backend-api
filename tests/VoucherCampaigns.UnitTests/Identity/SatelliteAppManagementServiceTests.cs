@@ -4,6 +4,7 @@ using VoucherCampaigns.Application.Authentication;
 using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Application.Identity;
 using VoucherCampaigns.Domain.Common;
+using VoucherCampaigns.Domain.Organization;
 using VoucherCampaigns.Infrastructure.Identity;
 using VoucherCampaigns.Infrastructure.Persistence;
 
@@ -29,6 +30,9 @@ public class SatelliteAppManagementServiceTests : IDisposable
 
         _context = new AppDbContext(options);
         _context.Database.EnsureCreated();
+        // O cadastro exige a rede existente e ativa (spec GH-071, QUA-01).
+        _context.Networks.Add(new Network { Id = _networkId, Name = "Rede de teste" });
+        _context.SaveChanges();
 
         _service = new SatelliteAppManagementService(_context, _timeProvider, _appStatus);
     }
@@ -80,6 +84,31 @@ public class SatelliteAppManagementServiceTests : IDisposable
         Assert.Equal(SatelliteAppManagementService.ClientIdTakenCode, exception.Code);
     }
 
+    [Fact]
+    public async Task CreateAsync_WithUnknownNetwork_ThrowsNetworkNotFound()
+    {
+        var request = new CreateSatelliteAppRequest("App", "pdv-sem-rede", Guid.NewGuid(), [SatelliteScopes.ReadCampaigns]);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CreateAsync(request, CancellationToken.None));
+
+        Assert.Equal(SatelliteAppManagementService.NetworkNotFoundCode, exception.Code);
+        Assert.False(await _context.SatelliteApps.AnyAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithInactiveNetwork_ThrowsNetworkInactive()
+    {
+        var inactive = new Network { Name = "Rede inativa", IsActive = false };
+        _context.Networks.Add(inactive);
+        await _context.SaveChangesAsync();
+        var request = new CreateSatelliteAppRequest("App", "pdv-rede-inativa", inactive.Id, [SatelliteScopes.ReadCampaigns]);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CreateAsync(request, CancellationToken.None));
+
+        Assert.Equal(SatelliteAppManagementService.NetworkInactiveCode, exception.Code);
+        Assert.False(await _context.SatelliteApps.AnyAsync());
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -113,6 +142,8 @@ public class SatelliteAppManagementServiceTests : IDisposable
     public async Task GetByNetworkAsync_ReturnsOnlyAppsOfGivenNetwork()
     {
         var otherNetwork = Guid.NewGuid();
+        _context.Networks.Add(new Network { Id = otherNetwork, Name = "Outra rede" });
+        await _context.SaveChangesAsync();
         await _service.CreateAsync(new("App 1", "app-1", _networkId, [SatelliteScopes.ReadCampaigns]), CancellationToken.None);
         await _service.CreateAsync(new("App 2", "app-2", otherNetwork, [SatelliteScopes.ReadCampaigns]), CancellationToken.None);
 
