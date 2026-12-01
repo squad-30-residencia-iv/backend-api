@@ -8,13 +8,15 @@
 
 - **Sprint:** Sprint 1
 - **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`), a emissão do lote (GH-079) e o contexto limpo depois do conflito de gravação (issue #71, QUA-02). O job gera os vouchers no início da vigência; campanha com grupo sai do motor do PDV. No conflito de índice único, a concessão e o resgate limpam o contexto antes da gravação seguinte. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
-- **Última atualização:** 2026-11-30 (GH-079, emissão do lote; issue #71, QUA-02: contexto limpo depois do conflito de gravação).
+- **Última atualização:** 2026-11-30 (GH-079, emissão do lote; issue #71, QUA-02: contexto limpo depois do conflito de gravação; GH-079: campanha em lote na lista de vigentes do PDV).
 - **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. A spec `GH-023-base-motor-e-decisoes.md` continua em `completed/`, mas o corpo ainda diz Draft e descreve a `CampaignCondition` removida; vale a nota do topo e a spec `GH-023-reconciliar-condicoes-e-corrigir-main.md`. O modelo de condições em vigor é o da US-01.4.
 
 ---
 
 ## 🚧 Tarefas em Andamento
 
+- [x] [SQUAD-2] GH-079, lote na lista de vigentes do PDV: spec `completed/GH-079-lote-na-lista-de-vigentes.md`. `GET /satellite/campaigns` voltou a listar a campanha em lote (a consulta do motor a excluía), com `batch: true` e sem `requiredAttributes` nem `historyWindows`.
+- [ ] [SQUAD-2] Avisar o PDV: `GET /satellite/campaigns` ganhou `batch` (verdadeiro na campanha em lote, que não concede na compra). Guia em `docs/integracao-pdv.md` (PR #86).
 - [x] [SQUAD-2] Issue #71, QUA-02 (fatia 4 da fila da auditoria): spec `completed/GH-071-conflito-de-gravacao.md`. No conflito de índice único, `TrySaveChangesAsync` da concessão e do resgate limpa o contexto, e a gravação seguinte não reinsere a tentativa perdida (antes: `500` raro).
 - [x] [SQUAD-2] Issue #77 (tags de campanha, parte do backend): spec `completed/GH-077-tags-de-campanha.md`. A escolha entre lista fechada e texto livre ainda depende do PO (PA-1); a spec segue a lista fechada por rede.
 - [ ] [SQUAD-2] Avisar o frontend (issue #77): cadastro em `/api/v1/campaign-tags` (administrador), `PUT /campaigns/{id}/tags` (até 5, em qualquer status), `tags` no `CampaignResponse` e o filtro `GET /campaigns?tagId=`.
@@ -95,6 +97,7 @@
 
 ## ✅ Últimas Entregas Concluídas
 
+- **GH-079: campanha em lote na lista de vigentes do PDV (2026-11-30).** Spec `completed/GH-079-lote-na-lista-de-vigentes.md`. `GetApprovedCampaignsAsync` ganhou `includeBatch`: o motor passa `false` e a lista do satélite passa `true` e marca `batch`. O PR #85 (outra implementação do lote) foi fechado: vale a do #87.
 - **GH-079: emissão do lote na virada da vigência (2026-11-30).** Spec `completed/GH-079-emissao-do-lote.md`.
   - **Job:** `BatchIssuanceService`, intervalo `Vouchers:BatchIssuanceSeconds` (padrão 60; `0` desliga; o `ApiFactory` desliga). O primeiro passo espera o intervalo inteiro. Lista as campanhas devidas e emite uma por escopo; falha de uma não para as outras.
   - **Quem entra:** só campanha com grupo, status gravado `Scheduled` ou `Active`, vigência já começada e saldo restante. CPFs = união distinta dos grupos **ativos** no momento da emissão. Quantidade = `perCustomerVoucherLimit`, parando no teto (`TryReserveAsync`).
