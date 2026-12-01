@@ -16,6 +16,34 @@ public class SatelliteAppsEndpointTests(ApiFactory factory) : IClassFixture<ApiF
     private const string TokenRoute = "/api/v1/satellite/token";
 
     [Fact]
+    public async Task Create_SameClientIdAtTheSameTime_OneCreatesAndTheOthersGet422()
+    {
+        // O índice único decide (spec GH-071, QUA-01): nenhum pedido simultâneo pode virar 500.
+        var client = factory.CreateClient().WithBearer(TestAuth.CreateToken(factory, Roles.Administrador));
+        var clientId = $"pdv-corrida-{Guid.NewGuid():N}"[..30];
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 6).Select(index => client.PostAsJsonAsync(BaseRoute,
+            new CreateSatelliteAppRequest($"PDV corrida {index}", clientId, DemoDataSeeder.NetworkId, ["campaign:read"]))));
+
+        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+        Assert.All(responses.Where(response => response.StatusCode != HttpStatusCode.Created), response =>
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode));
+    }
+
+    [Fact]
+    public async Task Create_WithUnknownNetwork_Returns422()
+    {
+        var client = factory.CreateClient().WithBearer(TestAuth.CreateToken(factory, Roles.Administrador));
+
+        var response = await client.PostAsJsonAsync(BaseRoute,
+            new CreateSatelliteAppRequest("PDV sem rede", "pdv-sem-rede", Guid.NewGuid(), ["campaign:read"]));
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.Equal("SATELLITE_APP_NETWORK_NOT_FOUND", problem.GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Create_AsAdmin_ReturnsCreatedAndExposesSecretOnce()
     {
         var client = factory.CreateClient().WithBearer(TestAuth.CreateToken(factory, Roles.Administrador));

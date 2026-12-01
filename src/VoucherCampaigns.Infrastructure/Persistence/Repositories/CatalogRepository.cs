@@ -95,16 +95,13 @@ public class CatalogRepository(AppDbContext context) : ICatalogRepository, IProd
 
     public async Task<IReadOnlyList<Product>> GetProductsByCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken)
     {
-        // O código é gravado como informado; a comparação sem diferenciar maiúsculas fica em memória,
-        // porque ToUpper no SQL impediria o índice e varia entre os bancos.
-        var wanted = codes.Select(code => code.ToUpperInvariant()).ToHashSet();
-        var upper = wanted.ToList();
+        // Sem diferenciar maiúsculas pela coluna normalizada e indexada (spec GH-071, PERF-04): UPPER(code) no SQL
+        // impedia o índice e varria a tabela em toda concessão, verificação e resgate.
+        var wanted = codes.Select(Product.Normalize).Distinct().ToList();
 
-        return (await context.Products.AsNoTracking()
-                .Where(product => upper.Contains(product.Code.ToUpper()))
-                .ToListAsync(cancellationToken))
-            .Where(product => wanted.Contains(product.Code.ToUpperInvariant()))
-            .ToList();
+        return await context.Products.AsNoTracking()
+            .Where(product => wanted.Contains(product.NormalizedCode))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<Product> CreateProductAsync(Product product, CancellationToken cancellationToken)
