@@ -44,11 +44,14 @@ public interface IConcessionRepository
 
     /// <summary>
     /// Campanhas aprovadas da rede que podem estar em vigor agora (spec GH-071, D-3; PERF-01): status gravado agendada,
-    /// ativa ou pausada e vigência que contém <paramref name="utcNow"/>. Campanha com grupos fica de fora: o lote
-    /// emite por job, não no PDV (spec GH-079). Com itens, condições, escopo e rede, sem rastreamento. O filtro é um
-    /// pré-corte no banco; o status efetivo continua no domínio.
+    /// ativa ou pausada e vigência que contém <paramref name="utcNow"/>. Com itens, condições, escopo, grupos e rede, sem
+    /// rastreamento. O filtro é um pré-corte no banco; o status efetivo continua no domínio.
     /// </summary>
-    Task<IReadOnlyList<Campaign>> GetApprovedCampaignsAsync(Guid networkId, DateTime utcNow, CancellationToken cancellationToken);
+    /// <param name="includeBatch">
+    /// Falso no motor: a campanha com grupos emite por job, não no PDV (spec GH-079). Verdadeiro na lista de vigentes do
+    /// satélite, que continua mostrando a campanha cujos vouchers o PDV resgata (spec GH-079, lote na lista de vigentes).
+    /// </param>
+    Task<IReadOnlyList<Campaign>> GetApprovedCampaignsAsync(Guid networkId, DateTime utcNow, bool includeBatch, CancellationToken cancellationToken);
 
     /// <summary>
     /// Lotes a emitir (spec GH-079): têm grupos, status gravado agendada ou ativa, vigência já iniciada e saldo.
