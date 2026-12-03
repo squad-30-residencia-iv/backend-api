@@ -74,7 +74,7 @@ public class PortalVoucherQueryService(
         var voucher = await vouchers.FindByIdAsync(id, cancellationToken)
             ?? throw new ResourceNotFoundException(PortalVoucherContract.VoucherNotFound);
 
-        NetworkScope.Ensure(currentUser, voucher.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, voucher.NetworkId, () => new ResourceNotFoundException(PortalVoucherContract.VoucherNotFound));
 
         var campaign = voucher.Campaign ?? throw VoucherMapper.MissingNavigation(nameof(Voucher.Campaign));
         var network = campaign.Network ?? throw VoucherMapper.MissingNavigation(nameof(Campaign.Network));

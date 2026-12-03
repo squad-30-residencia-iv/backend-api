@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -137,5 +138,17 @@ public static class TestAuth
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
 
         return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    /// <summary>
+    /// Recurso de outra rede responde igual ao inexistente (spec GH-095, SEC-14): <c>404 NOT_FOUND</c> com a mensagem do
+    /// próprio recurso, sem nada que diga que o id existe.
+    /// </summary>
+    public static async Task AssertHiddenAsync(HttpResponseMessage response, string detail)
+    {
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var problem = await ReadProblemAsync(response);
+        Assert.Equal("NOT_FOUND", problem.GetProperty("code").GetString());
+        Assert.Equal(detail, problem.GetProperty("detail").GetString());
     }
 }

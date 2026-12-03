@@ -5,17 +5,8 @@ using VoucherCampaigns.Api.Configuration;
 using VoucherCampaigns.Api.Cors;
 using VoucherCampaigns.Api.Errors;
 using VoucherCampaigns.Api.Vouchers;
-using VoucherCampaigns.Application.Audit;
-using VoucherCampaigns.Application.Campaigns;
-using VoucherCampaigns.Application.Customers;
-using VoucherCampaigns.Application.Catalog;
-using VoucherCampaigns.Application.Dashboard;
-using VoucherCampaigns.Application.Organization;
-using VoucherCampaigns.Application.Reports;
-using VoucherCampaigns.Application.SystemStatus;
-using VoucherCampaigns.Application.Vouchers;
+using VoucherCampaigns.Application;
 using VoucherCampaigns.Infrastructure;
-using VoucherCampaigns.Infrastructure.Authentication;
 using VoucherCampaigns.Infrastructure.Persistence;
 
 // O .env é conveniência local (spec GH-066, D-7; SEC-21): só em Development, sem sobrescrever variáveis já definidas.
@@ -45,61 +36,21 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
-builder.Services.AddScoped<ISystemStatusService, SystemStatusService>();
-builder.Services.AddScoped<ICampaignService, CampaignService>();
-builder.Services.AddScoped<ICustomerGroupService, CustomerGroupService>();
-builder.Services.AddScoped<ICampaignTagService, CampaignTagService>();
-builder.Services.AddScoped<ICategoryService, CategoryService>();
-builder.Services.AddScoped<IProductService, ProductService>();
-builder.Services.AddScoped<INetworkService, NetworkService>();
-builder.Services.AddScoped<IRegionService, RegionService>();
-builder.Services.AddScoped<IEstablishmentService, EstablishmentService>();
-builder.Services.AddScoped<IConcessionService, ConcessionService>();
-builder.Services.AddScoped<IRedemptionService, RedemptionService>();
-builder.Services.AddScoped<ISatelliteCampaignService, SatelliteCampaignService>();
-builder.Services.AddScoped<IPortalVoucherQueryService, PortalVoucherQueryService>();
-builder.Services.AddScoped<IReportService, ReportService>();
-builder.Services.AddScoped<IAuditQueryService, AuditQueryService>();
-builder.Services.AddScoped<IDashboardService, DashboardService>();
-builder.Services.AddScoped<IBatchIssuer, BatchIssuer>();
+builder.Services.AddApplication();
 builder.Services.AddHostedService<ReservationSweepService>();
 builder.Services.AddHostedService<BatchIssuanceService>();
 builder.Services.AddInfrastructure();
 builder.Services.AddApiAuthentication();
 builder.Services.AddLoginRateLimit();
-builder.Services.AddCors();
-builder.Services.AddSingleton(provider =>
-    PortalCorsOptions.FromConfiguration(provider.GetRequiredService<IConfiguration>()));
+builder.Services.AddPortalCors();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>();
 
 var app = builder.Build();
 
-// Falha na inicialização se Auth ou Cors estiverem inválidos, em vez de na primeira requisição.
-var authOptions = app.Services.GetRequiredService<AuthOptions>();
-
-// A chave de desenvolvimento está no repositório (spec GH-066, D-7; SEC-07): fora de Development, a API não sobe com ela.
-if (!app.Environment.IsDevelopment()
-    && authOptions.SigningKey.Contains(AuthOptions.DevelopmentKeyMarker, StringComparison.OrdinalIgnoreCase))
-{
-    throw new InvalidOperationException(
-        "A chave JWT de desenvolvimento não pode ser usada fora de Development. Defina Auth__Jwt__SigningKey.");
-}
-
-var satelliteOptions = app.Services.GetRequiredService<SatelliteAuthOptions>();
-
-if (!app.Environment.IsDevelopment()
-    && satelliteOptions.SigningKey.Contains(AuthOptions.DevelopmentKeyMarker, StringComparison.OrdinalIgnoreCase))
-{
-    throw new InvalidOperationException(
-        "A chave do satélite de desenvolvimento não pode ser usada fora de Development. Defina Auth__Satellite__SigningKey.");
-}
-
-app.Services.GetRequiredService<LoginRateLimitOptions>();
-app.Services.GetRequiredService<VoucherOptions>();
-// Sem banco configurado a API não sobe (spec GH-071, D-2; ARQ-03): antes a migração do boot validava isso por acaso.
-app.Services.GetRequiredService<DatabaseOptions>();
+// Falha na inicialização com configuração inválida, antes do --migrate e da primeira requisição (spec GH-095, QUA-06).
+app.Services.ValidateConfiguration(app.Environment);
 var portalCors = app.Services.GetRequiredService<PortalCorsOptions>();
 
 if (migrateOnly)

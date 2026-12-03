@@ -28,11 +28,11 @@ public class SatelliteTokenRateLimiter(TimeProvider timeProvider, int maxTracked
     /// <summary>Quantas chaves estão sendo acompanhadas (para os testes do teto).</summary>
     public int TrackedCount => _states.Count;
 
-    public bool IsLockedOut(string clientId, string? origin = null)
+    public TimeSpan? LockoutRemaining(string clientId, string? origin = null)
     {
         if (Key(clientId, origin) is not { } key || !_states.TryGetValue(key, out var state))
         {
-            return false;
+            return null;
         }
 
         var now = timeProvider.GetUtcNow();
@@ -43,11 +43,11 @@ public class SatelliteTokenRateLimiter(TimeProvider timeProvider, int maxTracked
             {
                 if (now < lockedUntil)
                 {
-                    return true;
+                    return lockedUntil - now;
                 }
 
                 _states.TryRemove(key, out _);
-                return false;
+                return null;
             }
 
             if (now - state.FirstAttemptAt > LockoutWindow)
@@ -55,7 +55,7 @@ public class SatelliteTokenRateLimiter(TimeProvider timeProvider, int maxTracked
                 _states.TryRemove(key, out _);
             }
 
-            return false;
+            return null;
         }
     }
 

@@ -174,7 +174,7 @@ public class DashboardService(
     {
         var campaign = await campaigns.FindByIdAsync(campaignId, cancellationToken)
             ?? throw new ResourceNotFoundException(CampaignContract.CampaignNotFound);
-        NetworkScope.Ensure(currentUser, campaign.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, campaign.NetworkId, () => new ResourceNotFoundException(CampaignContract.CampaignNotFound));
 
         return campaign;
     }

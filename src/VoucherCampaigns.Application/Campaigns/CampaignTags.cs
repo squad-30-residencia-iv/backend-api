@@ -149,7 +149,7 @@ public class CampaignTagService(
     private async Task<CampaignTag> RequireAsync(Guid id, CancellationToken cancellationToken)
     {
         var tag = await tags.FindAsync(id, cancellationToken) ?? throw new ResourceNotFoundException(CampaignTagContract.NotFound);
-        NetworkScope.Ensure(currentUser, tag.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, tag.NetworkId, () => new ResourceNotFoundException(CampaignTagContract.NotFound));
 
         return tag;
     }
