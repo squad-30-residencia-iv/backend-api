@@ -8,16 +8,24 @@
 
 - **Sprint:** Sprint 1
 - **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`), a emissão do lote (GH-079) e o contexto limpo depois do conflito de gravação (issue #71, QUA-02). O job gera os vouchers no início da vigência; campanha com grupo sai do motor do PDV. No conflito de índice único, a concessão e o resgate limpam o contexto antes da gravação seguinte. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
-- **Última atualização:** 2026-11-30 (GH-079, emissão do lote; issue #71, QUA-02: contexto limpo depois do conflito de gravação; issue #71, superfície HTTP e deploy: fatia 3 da fila da auditoria; GH-079: campanha em lote na lista de vigentes do PDV; issue #78, guia de integração do PDV; issue #71, QUA-01 e PERF-04: cadastro de aplicação satélite e busca por código de produto; fatia 4 da fila da auditoria).
-- **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. A spec `GH-023-base-motor-e-decisoes.md` continua em `completed/`, mas o corpo ainda diz Draft e descreve a `CampaignCondition` removida; vale a nota do topo e a spec `GH-023-reconciliar-condicoes-e-corrigir-main.md`. O modelo de condições em vigor é o da US-01.4.
+- **Última atualização:** 2026-12-03 (issue #95, higiene da API: SEC-14, QUA-03 a QUA-06 e QUA-08; GH-079, emissão do lote; issue #71, QUA-02: contexto limpo depois do conflito de gravação; issue #71, superfície HTTP e deploy: fatia 3 da fila da auditoria; GH-079: campanha em lote na lista de vigentes do PDV; issue #78, guia de integração do PDV; issue #71, QUA-01 e PERF-04: cadastro de aplicação satélite e busca por código de produto; fatia 4 da fila da auditoria).
+- **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. O modelo de condições em vigor é o da US-01.4.
 
 ---
 
 ## 🚧 Tarefas em Andamento
 
+- [x] [SQUAD-2] Issue #95, higiene da API (Grupo 5 da auditoria; SEC-14, QUA-03 a QUA-06 e QUA-08): spec `completed/GH-095-higiene-da-api.md`.
+  - Recurso de outra rede pedido pelo id responde `404 NOT_FOUND`, igual ao inexistente (`NetworkScope.EnsureVisible`); grupo de outra rede na campanha e na prévia, o `422` do grupo inexistente. A rede informada por quem chama continua `403 SCOPE_FORBIDDEN`.
+  - `SatelliteAppManagementService` foi para a Application, com `ISatelliteAppRepository` e `ISatelliteSecretGenerator`; o `400` dele traz o campo em PascalCase.
+  - `429 SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED` no catálogo (`ErrorCodes.SatelliteTokenLockedOut`) e com `Retry-After`.
+  - `AddApplication()`, `ValidateConfiguration()` e `AddPortalCors()` no lugar dos registros soltos do `Program.cs`; `Microsoft.IdentityModel.JsonWebTokens` no lugar do `System.IdentityModel.Tokens.Jwt`.
+  - Status das specs GH-023 e GH-061 corrigidos.
+- [ ] [SQUAD-2] Issue no frontend (depois do Grupo 5 e do próximo grupo): `404` no lugar de `403` para recurso de outra rede (os mocks `campaigns.ts` e `portalReads.ts` ainda devolvem `403`), campo em PascalCase no `400` de `/satellite/apps` e a retirada de `newSecret` e `isActive` (QUA-07, PA-1 da GH-095).
+- [ ] [SQUAD-2] Avisar o PDV: `Retry-After` no `429 SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED` (já no `docs/integracao-pdv.md`).
 - [x] [SQUAD-2] Issue #71, superfície HTTP e deploy (fatia 3 da fila da auditoria alinhada em 2026-11-30): spec `completed/GH-071-superficie-http-e-deploy.md`. SEC-19, SEC-17, ARQ-02, ARQ-03 e o resto da SEC-21.
 - [ ] [SQUAD-2] Avisar o squad (issue #71, fatia 3): o PostgreSQL do `docker compose` foi para `127.0.0.1:5433` (recriar o contêiner com `docker compose up -d`, trocar a porta no `.env` e no `TEST_POSTGRES_CONNECTION`); o `.env` só é lido da raiz do repositório (pasta do `VoucherCampaigns.slnx`); fora de `Development` a API exige `Database__Provider` e `Database__ConnectionString` e não migra na subida.
-- [ ] [SQUAD-2] Deploy (quando houver pipeline): rodar `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run <imagem> --migrate`) antes de subir a versão nova. Fora desta fatia: SEC-13 (`AllowedHosts`) e SEC-12 (HSTS e `ForwardedHeaders`), que dependem do domínio e do proxy reais, e SEC-14, que depende do PO.
+- [ ] [SQUAD-2] Deploy (quando houver pipeline): rodar `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run <imagem> --migrate`) antes de subir a versão nova. Fora desta fatia: SEC-13 (`AllowedHosts`) e SEC-12 (HSTS e `ForwardedHeaders`), que dependem do domínio e do proxy reais. O SEC-14 foi feito na GH-095.
 - [x] [SQUAD-2] GH-079, lote na lista de vigentes do PDV: spec `completed/GH-079-lote-na-lista-de-vigentes.md`. `GET /satellite/campaigns` voltou a listar a campanha em lote (a consulta do motor a excluía), com `batch: true` e sem `requiredAttributes` nem `historyWindows`.
 - [ ] [SQUAD-2] Avisar o PDV: `GET /satellite/campaigns` ganhou `batch` (verdadeiro na campanha em lote, que não concede na compra). Guia em `docs/integracao-pdv.md` (PR #86).
 - [x] [SQUAD-2] Issue #71, QUA-01 e PERF-04 (fatia 4 da fila da auditoria): spec `completed/GH-071-cadastro-de-app-e-codigo-de-produto.md`.
