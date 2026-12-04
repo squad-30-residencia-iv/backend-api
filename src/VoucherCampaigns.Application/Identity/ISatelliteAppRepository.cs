@@ -1,3 +1,4 @@
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Domain.Identity;
 
 namespace VoucherCampaigns.Application.Identity;
@@ -20,7 +21,7 @@ public interface ISatelliteAppRepository
     /// <summary>Rastreada, para alteração com <see cref="SaveChangesAsync"/>.</summary>
     Task<SatelliteApp?> FindForUpdateAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<SatelliteApp>> ListByNetworkAsync(Guid networkId, CancellationToken cancellationToken);
+    Task<PagedResult<SatelliteApp>> ListByNetworkAsync(Guid networkId, PageRequest? paging, CancellationToken cancellationToken);
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

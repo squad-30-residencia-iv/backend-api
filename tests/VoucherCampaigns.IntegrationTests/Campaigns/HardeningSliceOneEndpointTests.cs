@@ -140,28 +140,6 @@ public class HardeningSliceOneEndpointTests(ApiFactory factory) : IClassFixture<
     }
 
     [Fact]
-    public async Task LegacyVoucherLookup_SendsSunsetOnlyWhenConfigured()
-    {
-        var withoutSunset = await Satellite(factory).GetAsync($"/api/v1/satellite/customers/{DocumentDigits}/vouchers");
-        withoutSunset.EnsureSuccessStatusCode();
-        Assert.False(withoutSunset.Headers.Contains("Sunset"));
-        Assert.Equal("true", Assert.Single(withoutSunset.Headers.GetValues("Deprecation")));
-
-        var connectionString = ApiFactory.NewSqliteConnectionString();
-        await using var configured = ApiFactory.For("Sqlite", connectionString, settings: new Dictionary<string, string?>
-        {
-            ["Satellite:LegacyVoucherLookupSunset"] = "2027-03-31"
-        });
-
-        var withSunset = await Satellite(configured).GetAsync($"/api/v1/satellite/customers/{DocumentDigits}/vouchers");
-        withSunset.EnsureSuccessStatusCode();
-        Assert.Equal("Wed, 31 Mar 2027 00:00:00 GMT", Assert.Single(withSunset.Headers.GetValues("Sunset")));
-
-        await configured.DisposeAsync();
-        ApiFactory.DeleteSqliteDatabase(connectionString);
-    }
-
-    [Fact]
     public async Task Concession_UntilTheLastSecondOfTheEndMinute_AndNotAfter()
     {
         // D-3: o corte no banco não pode tirar a campanha antes do fim do último minuto (D9).

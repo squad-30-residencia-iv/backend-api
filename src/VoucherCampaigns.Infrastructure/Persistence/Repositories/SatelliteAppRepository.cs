@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Application.Identity;
 using VoucherCampaigns.Domain.Identity;
 
@@ -26,11 +27,11 @@ public class SatelliteAppRepository(AppDbContext context) : ISatelliteAppReposit
     public Task<SatelliteApp?> FindForUpdateAsync(Guid id, CancellationToken cancellationToken) =>
         context.SatelliteApps.FirstOrDefaultAsync(app => app.Id == id, cancellationToken);
 
-    public async Task<IReadOnlyList<SatelliteApp>> ListByNetworkAsync(Guid networkId, CancellationToken cancellationToken) =>
-        await context.SatelliteApps.AsNoTracking()
+    public Task<PagedResult<SatelliteApp>> ListByNetworkAsync(Guid networkId, PageRequest? paging, CancellationToken cancellationToken) =>
+        context.SatelliteApps.AsNoTracking()
             .Where(app => app.NetworkId == networkId)
-            .OrderBy(app => app.Name)
-            .ToListAsync(cancellationToken);
+            .OrderBy(app => app.Name).ThenBy(app => app.Id)
+            .ToPagedAsync(paging, cancellationToken);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => context.SaveChangesAsync(cancellationToken);
 }

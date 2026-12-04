@@ -25,8 +25,10 @@ public class AuditEntriesController(IAuditQueryService audit) : ControllerBase
         [FromQuery] Guid? campaignId,
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
         CancellationToken cancellationToken) =>
-        Ok(await audit.ListAsync(networkId, eventType, campaignId, from, to, cancellationToken));
+        this.OkPage(await audit.ListAsync(networkId, eventType, campaignId, from, to, page, pageSize, cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<AuditEntryDetailResponse>(StatusCodes.Status200OK)]

@@ -172,10 +172,11 @@ public class SatelliteAppManagementServiceTests : IDisposable
         await _service.CreateAsync(new("App 1", "app-1", _networkId, [SatelliteScopes.ReadCampaigns]), CancellationToken.None);
         await _service.CreateAsync(new("App 2", "app-2", otherNetwork, [SatelliteScopes.ReadCampaigns]), CancellationToken.None);
 
-        var list = await _service.GetByNetworkAsync(_networkId, CancellationToken.None);
+        var list = await _service.GetByNetworkAsync(_networkId, null, null, CancellationToken.None);
 
-        var single = Assert.Single(list);
+        var single = Assert.Single(list.Items);
         Assert.Equal("app-1", single.ClientId);
+        Assert.Equal(1, list.Total);
     }
 
     [Fact]

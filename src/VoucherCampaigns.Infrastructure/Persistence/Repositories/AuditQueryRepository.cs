@@ -1,16 +1,18 @@
 using Microsoft.EntityFrameworkCore;
 using VoucherCampaigns.Application.Audit;
+using VoucherCampaigns.Application.Common;
 
 namespace VoucherCampaigns.Infrastructure.Persistence.Repositories;
 
 public class AuditQueryRepository(AppDbContext context) : IAuditQueryRepository
 {
-    public async Task<IReadOnlyList<AuditEntryListRow>> ListAsync(
+    public async Task<PagedResult<AuditEntryListRow>> ListAsync(
         Guid networkId,
         string? eventType,
         Guid? campaignId,
         DateTime? fromUtc,
         DateTime? toUtcExclusive,
+        PageRequest? paging,
         CancellationToken cancellationToken)
     {
         var network = await context.Networks.AsNoTracking()
@@ -39,10 +41,11 @@ public class AuditQueryRepository(AppDbContext context) : IAuditQueryRepository
             query = query.Where(entry => entry.OccurredAt < to);
         }
 
-        var entries = await query
+        var page = await query
             .OrderByDescending(entry => entry.OccurredAt)
             .ThenByDescending(entry => entry.Id)
-            .ToListAsync(cancellationToken);
+            .ToPagedAsync(paging, cancellationToken);
+        var entries = page.Items;
 
         var campaignIds = entries
             .Where(entry => entry.CampaignId is not null)
@@ -56,7 +59,7 @@ public class AuditQueryRepository(AppDbContext context) : IAuditQueryRepository
                 .Where(campaign => campaignIds.Contains(campaign.Id))
                 .ToDictionaryAsync(campaign => campaign.Id, campaign => campaign.Name, cancellationToken);
 
-        return entries.Select(entry => new AuditEntryListRow(
+        return page.Map(entry => new AuditEntryListRow(
             entry.Id,
             entry.EventType,
             entry.ActorType.ToString(),
@@ -68,7 +71,7 @@ public class AuditQueryRepository(AppDbContext context) : IAuditQueryRepository
             entry.EntityId,
             entry.OccurredAt,
             entry.Payload,
-            network.TimeZone)).ToList();
+            network.TimeZone));
     }
 
     public async Task<AuditEntryListRow?> FindByIdAsync(Guid id, CancellationToken cancellationToken)

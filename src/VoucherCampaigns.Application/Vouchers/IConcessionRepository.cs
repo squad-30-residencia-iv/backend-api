@@ -1,3 +1,4 @@
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Domain.Campaigns;
 using VoucherCampaigns.Domain.Organization;
 using VoucherCampaigns.Domain.Vouchers;
@@ -79,7 +80,12 @@ public interface IConcessionRepository
     Task<int> CountCustomerVouchersInCampaignAsync(Guid campaignId, string customerDocument, CancellationToken cancellationToken);
 
     /// <summary>Vouchers do cliente na rede, dos mais recentes para os mais antigos, com campanha, alvo e concessão.</summary>
-    Task<IReadOnlyList<Voucher>> GetCustomerVouchersAsync(Guid networkId, string customerDocument, CancellationToken cancellationToken);
+    /// <summary>
+    /// Vouchers do cliente na rede, do mais novo ao mais antigo, com o status efetivo filtrado no banco (sem status, todos
+    /// menos os descartados) e a página opcional (spec GH-097, PERF-03).
+    /// </summary>
+    Task<PagedResult<Voucher>> GetCustomerVouchersAsync(
+        Guid networkId, string customerDocument, VoucherStatus? status, DateTime utcNow, PageRequest? paging, CancellationToken cancellationToken);
 
     /// <summary>Provisórios com a reserva vencida; de uma rede ou de todas.</summary>
     Task<IReadOnlyList<ExpiredReservation>> GetExpiredReservationsAsync(Guid? networkId, DateTime utcNow, CancellationToken cancellationToken);

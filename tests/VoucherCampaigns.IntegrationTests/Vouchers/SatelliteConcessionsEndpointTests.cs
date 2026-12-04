@@ -439,7 +439,8 @@ public class SatelliteConcessionsEndpointTests : IClassFixture<ApiFactory>
         (await satellite.PostAsync($"{ConcessionsRoute}/{granted.ConcessionId}/confirm", null)).EnsureSuccessStatusCode();
 
         (await User(_factory).PostAsync($"{ReadyCampaign.Route}/{scenario.CampaignId}/end", null)).EnsureSuccessStatusCode();
-        var vouchers = await satellite.GetFromJsonAsync<List<VoucherResponseDto>>("/api/v1/satellite/customers/55566677788/vouchers");
+        var vouchers = await (await satellite.PostAsJsonAsync("/api/v1/satellite/customers/vouchers/search", new { document = "55566677788" }))
+            .Content.ReadFromJsonAsync<List<VoucherResponseDto>>();
         // Encerrada não entra nas candidatas (GH-071, D-3).
         await NotGrantedAsync(satellite, Purchase(scenario.StoreId, document: "55566677788"), "NoCampaignMatched");
 

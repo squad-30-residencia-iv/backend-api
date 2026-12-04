@@ -291,11 +291,17 @@ public class CampaignServiceTests
             new NoCustomerGroupStore(),
             new NoCampaignTags(),
             new NoBatchIssuer(),
+            new NoVersionPrecondition(),
             new FixedTimeProvider(now ?? Now));
+
+    private sealed class NoVersionPrecondition : ICampaignVersionPrecondition
+    {
+        public int? ExpectedVersion => null;
+    }
 
     private sealed class NoCampaignTags : ICampaignTagRepository
     {
-        public Task<IReadOnlyList<CampaignTag>> ListAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CampaignTag>>([]);
+        public Task<PagedResult<CampaignTag>> ListAsync(Guid networkId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) => Task.FromResult(new PagedResult<CampaignTag>([], 0));
         public Task<CampaignTag?> FindAsync(Guid id, CancellationToken cancellationToken) => Task.FromResult<CampaignTag?>(null);
         public Task<IReadOnlyList<CampaignTag>> FindManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<CampaignTag>>([]);
         public Task<bool> NameExistsAsync(Guid networkId, string normalizedName, Guid? exceptId, CancellationToken cancellationToken) => Task.FromResult(false);
@@ -402,7 +408,7 @@ public class CampaignServiceTests
             Task.FromResult<IReadOnlyList<Product>>(
                 Products.Where(product => codes.Contains(product.Code, StringComparer.OrdinalIgnoreCase)).ToList());
 
-        public Task<IReadOnlyList<Category>> GetAllCategoriesAsync(bool? activeOnly, CancellationToken cancellationToken) =>
+        public Task<PagedResult<Category>> GetAllCategoriesAsync(bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<Category> CreateCategoryAsync(Category category, CancellationToken cancellationToken) =>
@@ -414,7 +420,7 @@ public class CampaignServiceTests
         public Task<bool> ExistsCategoryByNameAsync(string name, Guid? excludeId, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyList<Product>> GetProductsAsync(Guid? categoryId, bool? activeOnly, CancellationToken cancellationToken) =>
+        public Task<PagedResult<Product>> GetProductsAsync(Guid? categoryId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
 
         public Task<Product> CreateProductAsync(Product product, CancellationToken cancellationToken) =>
@@ -430,17 +436,17 @@ public class CampaignServiceTests
     /// <summary>A validação do escopo é coberta nos testes de integração; aqui nenhuma consulta é usada.</summary>
     private sealed class FakeOrganizationRepository : IOrganizationRepository
     {
-        public Task<IReadOnlyList<Network>> GetNetworksAsync(bool? activeOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<PagedResult<Network>> GetNetworksAsync(bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Network?> GetNetworkByIdAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Network> CreateNetworkAsync(Network network, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Network> UpdateNetworkAsync(Network network, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<bool> ExistsNetworkByNameAsync(string name, Guid? excludeId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<IReadOnlyList<Region>> GetRegionsAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<PagedResult<Region>> GetRegionsAsync(Guid networkId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Region?> GetRegionByIdAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Region> CreateRegionAsync(Region region, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Region> UpdateRegionAsync(Region region, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<bool> ExistsRegionByNameInNetworkAsync(Guid networkId, string name, Guid? excludeId, CancellationToken cancellationToken) => throw new NotSupportedException();
-        public Task<IReadOnlyList<Establishment>> GetEstablishmentsAsync(Guid regionId, bool? activeOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<PagedResult<Establishment>> GetEstablishmentsAsync(Guid regionId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<Establishment?> GetEstablishmentByIdAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<Region>> GetRegionsByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<Establishment>> GetEstablishmentsByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -482,7 +488,7 @@ public class CampaignServiceTests
 
     private sealed class NoCustomerGroups : ICustomerGroupService
     {
-        public Task<IReadOnlyList<CustomerGroupResponse>> ListAsync(Guid? networkId, bool? activeOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<PagedResult<CustomerGroupResponse>> ListAsync(Guid? networkId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<CustomerGroupResponse> GetAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<CustomerGroupResponse> CreateAsync(CreateCustomerGroupRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<CustomerGroupResponse> UpdateAsync(Guid id, UpdateCustomerGroupRequest request, CancellationToken cancellationToken) => throw new NotSupportedException();
@@ -495,7 +501,7 @@ public class CampaignServiceTests
 
     private sealed class NoCustomerGroupStore : ICustomerGroupRepository
     {
-        public Task<IReadOnlyList<CustomerGroup>> ListAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken) => throw new NotSupportedException();
+        public Task<PagedResult<CustomerGroup>> ListAsync(Guid networkId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<CustomerGroup?> FindAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<CustomerGroup?> FindWithMembersAsync(Guid id, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<IReadOnlyList<CustomerGroup>> FindManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) => throw new NotSupportedException();

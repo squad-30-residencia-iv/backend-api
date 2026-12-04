@@ -9,7 +9,7 @@ namespace VoucherCampaigns.Application.Organization;
 
 public interface IRegionService
 {
-    Task<IReadOnlyList<RegionResponse>> GetAllAsync(Guid? networkId, bool? activeOnly, CancellationToken cancellationToken = default);
+    Task<PagedResult<RegionResponse>> GetAllAsync(Guid? networkId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default);
 
     Task<RegionResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -22,16 +22,18 @@ public interface IRegionService
 
 public class RegionService(IOrganizationRepository repository, ICurrentUser currentUser, TimeProvider timeProvider) : IRegionService
 {
-    public async Task<IReadOnlyList<RegionResponse>> GetAllAsync(Guid? networkId, bool? activeOnly, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<RegionResponse>> GetAllAsync(
+        Guid? networkId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default)
     {
+        var paging = PageRequest.Parse(page, pageSize);
         var scopedNetworkId = InputValues.RequiredId(networkId, nameof(CreateRegionRequest.NetworkId), OrganizationContract.NetworkRequired);
         NetworkScope.Ensure(currentUser, scopedNetworkId);
 
         _ = await repository.GetNetworkByIdAsync(scopedNetworkId, cancellationToken)
             ?? throw new ResourceNotFoundException(OrganizationContract.NetworkNotFound);
 
-        var items = await repository.GetRegionsAsync(scopedNetworkId, activeOnly, cancellationToken);
-        return items.Select(Map).ToList();
+        var items = await repository.GetRegionsAsync(scopedNetworkId, activeOnly, paging, cancellationToken);
+        return items.Map(Map);
     }
 
     public async Task<RegionResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

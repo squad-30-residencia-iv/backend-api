@@ -191,6 +191,10 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
                     b.Property<DateTime?>("VoucherValidUntil")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("voucher_valid_until");
@@ -1177,6 +1181,11 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("refused_campaign_id");
 
+                    b.Property<string>("RequestHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
+
                     b.Property<DateTime>("RequestedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("requested_at");
@@ -1264,6 +1273,11 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Postgres.Migrations
                     b.Property<DateTime>("RedeemedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("redeemed_at");
+
+                    b.Property<string>("RequestHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("request_hash");
 
                     b.Property<DateTime?>("ReversedAt")
                         .HasColumnType("timestamp with time zone")

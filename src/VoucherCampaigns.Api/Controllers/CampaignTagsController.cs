@@ -16,8 +16,12 @@ public class CampaignTagsController(ICampaignTagService service) : ControllerBas
     [ValidateTenantScope]
     [ProducesResponseType<IReadOnlyList<CampaignTagResponse>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<CampaignTagResponse>>> List(
-        [FromQuery] Guid? networkId, [FromQuery] bool? activeOnly, CancellationToken cancellationToken) =>
-        Ok(await service.ListAsync(networkId, activeOnly, cancellationToken));
+        [FromQuery] Guid? networkId,
+        [FromQuery] bool? activeOnly,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken) =>
+        this.OkPage(await service.ListAsync(networkId, activeOnly, page, pageSize, cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<CampaignTagResponse>(StatusCodes.Status200OK)]

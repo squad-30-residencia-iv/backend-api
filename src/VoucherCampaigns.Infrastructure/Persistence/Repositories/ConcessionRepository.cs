@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore;
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Application.Vouchers;
 using VoucherCampaigns.Domain.Campaigns;
 using VoucherCampaigns.Domain.Common;
@@ -123,16 +124,20 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
                 && voucher.Status != VoucherStatus.Discarded,
                 cancellationToken);
 
-    public async Task<IReadOnlyList<Voucher>> GetCustomerVouchersAsync(
-        Guid networkId, string customerDocument, CancellationToken cancellationToken) =>
-        await context.Vouchers.AsNoTracking()
+    public Task<PagedResult<Voucher>> GetCustomerVouchersAsync(
+        Guid networkId, string customerDocument, VoucherStatus? status, DateTime utcNow, PageRequest? paging,
+        CancellationToken cancellationToken) =>
+        context.Vouchers.AsNoTracking()
             .Where(voucher => voucher.NetworkId == networkId && voucher.CustomerDocument == customerDocument)
+            .Where(status is { } effective
+                ? EffectiveStatusFilters.Voucher(effective, utcNow)
+                : EffectiveStatusFilters.NotDiscarded(utcNow))
             .Include(voucher => voucher.Campaign!).ThenInclude(campaign => campaign.Network)
             .Include(voucher => voucher.Item)
             .Include(voucher => voucher.Concession)
             .OrderByDescending(voucher => voucher.IssuedAt)
             .ThenByDescending(voucher => voucher.Id)
-            .ToListAsync(cancellationToken);
+            .ToPagedAsync(paging, cancellationToken);
 
     public async Task<IReadOnlyList<ExpiredReservation>> GetExpiredReservationsAsync(
         Guid? networkId, DateTime utcNow, CancellationToken cancellationToken) =>

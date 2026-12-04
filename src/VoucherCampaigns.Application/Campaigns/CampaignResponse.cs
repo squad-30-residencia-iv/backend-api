@@ -23,6 +23,7 @@ namespace VoucherCampaigns.Application.Campaigns;
 /// <param name="Eligibility">Critérios do público restrito (spec GH-047, D-10); null no público "todos" ou não definido.</param>
 /// <param name="RedemptionTargets">Onde o voucher pode ser usado (spec GH-070, D-2); vazio = no alvo da concessão.</param>
 /// <param name="RedemptionWindows">Dias e horários do resgate, no fuso da rede (spec GH-070, D-3); vazio = sempre.</param>
+/// <param name="Version">Versão da campanha (spec GH-097, ARQ-01), a mesma do <c>ETag</c>; vai no <c>If-Match</c> das escritas.</param>
 public record CampaignResponse(
     Guid Id,
     Guid NetworkId,
@@ -55,7 +56,8 @@ public record CampaignResponse(
     IReadOnlyList<RedemptionWindowResponse>? RedemptionWindows = null,
     IReadOnlyList<CampaignCustomerGroupResponse>? CustomerGroups = null,
     int UniqueCustomerCount = 0,
-    IReadOnlyList<CampaignTagRefResponse>? Tags = null);
+    IReadOnlyList<CampaignTagRefResponse>? Tags = null,
+    int Version = 1);
 
 /// <summary>Alvo de resgate (spec GH-070, D-2), com o código do produto quando o alvo é um produto.</summary>
 public record RedemptionTargetResponse(Guid Id, string TargetType, Guid? CategoryId, Guid? ProductId, string? ProductCode);

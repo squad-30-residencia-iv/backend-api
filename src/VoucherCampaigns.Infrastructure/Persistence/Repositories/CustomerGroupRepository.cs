@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Application.Customers;
 using VoucherCampaigns.Domain.Customers;
 
@@ -6,7 +7,7 @@ namespace VoucherCampaigns.Infrastructure.Persistence.Repositories;
 
 public class CustomerGroupRepository(AppDbContext context) : ICustomerGroupRepository
 {
-    public async Task<IReadOnlyList<CustomerGroup>> ListAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken)
+    public Task<PagedResult<CustomerGroup>> ListAsync(Guid networkId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken)
     {
         var query = context.CustomerGroups.AsNoTracking().Where(group => group.NetworkId == networkId);
         if (activeOnly == true)
@@ -18,7 +19,7 @@ public class CustomerGroupRepository(AppDbContext context) : ICustomerGroupRepos
             query = query.Where(group => !group.IsActive);
         }
 
-        return await query.OrderBy(group => group.Name).ToListAsync(cancellationToken);
+        return query.OrderBy(group => group.Name).ThenBy(group => group.Id).ToPagedAsync(paging, cancellationToken);
     }
 
     public Task<CustomerGroup?> FindAsync(Guid id, CancellationToken cancellationToken) =>

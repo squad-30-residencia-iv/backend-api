@@ -13,7 +13,7 @@ namespace VoucherCampaigns.Application.Customers;
 
 public interface ICustomerGroupService
 {
-    Task<IReadOnlyList<CustomerGroupResponse>> ListAsync(Guid? networkId, bool? activeOnly, CancellationToken cancellationToken);
+    Task<PagedResult<CustomerGroupResponse>> ListAsync(Guid? networkId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken);
 
     Task<CustomerGroupResponse> GetAsync(Guid id, CancellationToken cancellationToken);
 
@@ -40,14 +40,16 @@ public class CustomerGroupService(
     IAuditTrail audit,
     TimeProvider timeProvider) : ICustomerGroupService
 {
-    public async Task<IReadOnlyList<CustomerGroupResponse>> ListAsync(Guid? networkId, bool? activeOnly, CancellationToken cancellationToken)
+    public async Task<PagedResult<CustomerGroupResponse>> ListAsync(
+        Guid? networkId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken)
     {
+        var paging = PageRequest.Parse(page, pageSize);
         var scoped = InputValues.RequiredId(networkId, nameof(networkId), CustomerGroupContract.NetworkRequired);
         NetworkScope.Ensure(currentUser, scoped);
         _ = await networks.FindByIdAsync(scoped, cancellationToken) ?? throw new ResourceNotFoundException(OrganizationContract.NetworkNotFound);
-        var items = await groups.ListAsync(scoped, activeOnly, cancellationToken);
-        var counts = await groups.CountMembersAsync(items.Select(item => item.Id).ToList(), cancellationToken);
-        return items.Select(item => Map(item, counts.GetValueOrDefault(item.Id))).ToList();
+        var items = await groups.ListAsync(scoped, activeOnly, paging, cancellationToken);
+        var counts = await groups.CountMembersAsync(items.Items.Select(item => item.Id).ToList(), cancellationToken);
+        return items.Map(item => Map(item, counts.GetValueOrDefault(item.Id)));
     }
 
     public async Task<CustomerGroupResponse> GetAsync(Guid id, CancellationToken cancellationToken)

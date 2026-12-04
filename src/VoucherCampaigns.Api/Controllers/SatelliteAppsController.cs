@@ -36,11 +36,10 @@ public class SatelliteAppsController(ISatelliteAppManagementService service) : C
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<SatelliteAppItemResponse>>> GetByNetwork(
         [FromQuery] Guid networkId,
-        CancellationToken cancellationToken)
-    {
-        var apps = await service.GetByNetworkAsync(networkId, cancellationToken);
-        return Ok(apps);
-    }
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken) =>
+        this.OkPage(await service.GetByNetworkAsync(networkId, page, pageSize, cancellationToken));
 
     /// <summary>Consulta dados cadastrais de uma aplicação satélite.</summary>
     [HttpGet("{id:guid}")]

@@ -8,7 +8,8 @@ namespace VoucherCampaigns.IntegrationTests.Vouchers;
 /// <summary>US-04.8 e US-07.4: os vouchers do cliente pela API, com o status efetivo.</summary>
 public class CustomerVouchersEndpointTests : IClassFixture<ApiFactory>
 {
-    private const string Route = "/api/v1/satellite/customers";
+    // Spec GH-097 (SEC-06): a consulta é só por POST, com o CPF no corpo.
+    private const string Route = "/api/v1/satellite/customers/vouchers/search";
 
     private readonly ApiFactory _factory;
 
@@ -31,9 +32,9 @@ public class CustomerVouchersEndpointTests : IClassFixture<ApiFactory>
         var cancelled = await GrantedAsync(satellite, Purchase(scenario.StoreId, document: document));
         (await satellite.PostAsync($"{ConcessionsRoute}/{cancelled.ConcessionId}/cancel", null)).EnsureSuccessStatusCode();
 
-        var all = await satellite.GetFromJsonAsync<List<VoucherResponseDto>>($"{Route}/321.321.321-00/vouchers");
-        var available = await satellite.GetFromJsonAsync<List<VoucherResponseDto>>($"{Route}/{document}/vouchers?status=available");
-        var expired = await satellite.GetFromJsonAsync<List<VoucherResponseDto>>($"{Route}/{document}/vouchers?status=Expired");
+        var all = await SearchAsync(satellite, new { document = "321.321.321-00" });
+        var available = await SearchAsync(satellite, new { document, status = "available" });
+        var expired = await SearchAsync(satellite, new { document, status = "Expired" });
 
         Assert.Equal(new[] { confirmed.Voucher!.Id, provisional.Voucher!.Id }.Order(), all!.Select(voucher => voucher.Id).Order());
         Assert.Equal(1, all!.Single(voucher => voucher.Id == confirmed.Voucher.Id).RemainingUses);
@@ -41,7 +42,7 @@ public class CustomerVouchersEndpointTests : IClassFixture<ApiFactory>
         Assert.Empty(expired!);
 
         _factory.Clock.UtcNow = Now.AddDays(31);
-        var later = await satellite.GetFromJsonAsync<List<VoucherResponseDto>>($"{Route}/{document}/vouchers");
+        var later = await SearchAsync(satellite, new { document });
         _factory.Clock.UtcNow = Now;
 
         Assert.Equal("Expired", later!.Single(voucher => voucher.Id == confirmed.Voucher.Id).Status);
@@ -51,7 +52,7 @@ public class CustomerVouchersEndpointTests : IClassFixture<ApiFactory>
     [Fact]
     public async Task List_ForACustomerWithoutVouchers_ReturnsEmpty()
     {
-        var vouchers = await Satellite(_factory).GetFromJsonAsync<List<VoucherResponseDto>>($"{Route}/00000000191/vouchers");
+        var vouchers = await SearchAsync(Satellite(_factory), new { document = "00000000191" });
 
         Assert.Empty(vouchers!);
     }
@@ -62,7 +63,7 @@ public class CustomerVouchersEndpointTests : IClassFixture<ApiFactory>
     [InlineData("12345678901", "Qualquer")]
     public async Task List_WithInvalidDocumentOrStatus_ReturnsValidationProblem(string document, string? status)
     {
-        var response = await Satellite(_factory).GetAsync($"{Route}/{document}/vouchers{(status is null ? "" : $"?status={status}")}");
+        var response = await Satellite(_factory).PostAsJsonAsync(Route, new { document, status });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await TestAuth.ReadProblemAsync(response);
@@ -76,8 +77,16 @@ public class CustomerVouchersEndpointTests : IClassFixture<ApiFactory>
         var satellite = Satellite(_factory);
         await GrantedAsync(satellite, Purchase(scenario.StoreId, document: "77788899900"));
 
-        var other = await Satellite(_factory, networkId: TestAuth.OtherNetworkId).GetFromJsonAsync<List<VoucherResponseDto>>($"{Route}/77788899900/vouchers");
+        var other = await SearchAsync(Satellite(_factory, networkId: TestAuth.OtherNetworkId), new { document = "77788899900" });
 
         Assert.Empty(other!);
+    }
+
+    private static async Task<List<VoucherResponseDto>?> SearchAsync(HttpClient satellite, object body)
+    {
+        var response = await satellite.PostAsJsonAsync(Route, body);
+        response.EnsureSuccessStatusCode();
+
+        return await response.Content.ReadFromJsonAsync<List<VoucherResponseDto>>();
     }
 }

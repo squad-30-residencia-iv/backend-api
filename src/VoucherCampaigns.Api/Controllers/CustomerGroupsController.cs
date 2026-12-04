@@ -15,8 +15,12 @@ public class CustomerGroupsController(ICustomerGroupService service) : Controlle
     [HttpGet]
     [ValidateTenantScope]
     public async Task<ActionResult<IReadOnlyList<CustomerGroupResponse>>> List(
-        [FromQuery] Guid? networkId, [FromQuery] bool? activeOnly, CancellationToken cancellationToken) =>
-        Ok(await service.ListAsync(networkId, activeOnly, cancellationToken));
+        [FromQuery] Guid? networkId,
+        [FromQuery] bool? activeOnly,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken) =>
+        this.OkPage(await service.ListAsync(networkId, activeOnly, page, pageSize, cancellationToken));
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<CustomerGroupResponse>> Get(Guid id, CancellationToken cancellationToken) =>

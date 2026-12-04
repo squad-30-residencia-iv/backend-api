@@ -31,6 +31,7 @@ public class CampaignService(
     ICustomerGroupRepository customerGroupStore,
     ICampaignTagRepository campaignTags,
     IBatchIssuer batchIssuer,
+    ICampaignVersionPrecondition versionPrecondition,
     TimeProvider timeProvider) : ICampaignService
 {
     public async Task<CampaignResponse> CreateAsync(CreateCampaignRequest request, CancellationToken cancellationToken)
@@ -1367,13 +1368,23 @@ public class CampaignService(
         return await RespondAsync(stored, stored.Network!, utcNow, cancellationToken);
     }
 
-    /// <summary>Campanha existente e da rede do usuário (404 nos dois casos, spec GH-095, SEC-14).</summary>
+    /// <summary>
+    /// Campanha existente e da rede do usuário (404 nos dois casos, spec GH-095, SEC-14) e, com <c>If-Match</c>, na versão
+    /// informada (412; spec GH-097, ARQ-01). Só as escritas passam por aqui; a trava de <see cref="SaveGuardedAsync"/> cobre
+    /// o que mudar depois.
+    /// </summary>
     private async Task<Campaign> RequireExistingAsync(Guid id, CancellationToken cancellationToken)
     {
         var campaign = await campaigns.FindForUpdateAsync(id, cancellationToken)
             ?? throw new ResourceNotFoundException(CampaignContract.CampaignNotFound);
 
         NetworkScope.EnsureVisible(currentUser, campaign.NetworkId, () => new ResourceNotFoundException(CampaignContract.CampaignNotFound));
+
+        if (versionPrecondition.ExpectedVersion is { } expected && expected != campaign.Version)
+        {
+            throw new PreconditionFailedException(CampaignErrors.VersionMismatchCode, CampaignErrors.VersionMismatchMessage);
+        }
+
         return campaign;
     }
 
@@ -1701,7 +1712,8 @@ public class CampaignService(
                 .Where(link => link.Tag is not null)
                 .OrderBy(link => link.Tag!.NormalizedName, StringComparer.Ordinal)
                 .Select(link => new CampaignTagRefResponse(link.TagId, link.Tag!.Name, link.Tag.IsActive))
-                .ToList());
+                .ToList(),
+            campaign.Version);
     }
 
     private static CampaignEligibilityResponse? MapEligibility(Campaign campaign) =>

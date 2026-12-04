@@ -16,8 +16,12 @@ public class NetworksController(INetworkService networkService) : ControllerBase
     [ProducesResponseType<IReadOnlyList<NetworkResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<IReadOnlyList<NetworkResponse>>> GetAll([FromQuery] bool? activeOnly, CancellationToken cancellationToken) =>
-        Ok(await networkService.GetAllAsync(activeOnly, cancellationToken));
+    public async Task<ActionResult<IReadOnlyList<NetworkResponse>>> GetAll(
+        [FromQuery] bool? activeOnly,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken) =>
+        this.OkPage(await networkService.GetAllAsync(activeOnly, page, pageSize, cancellationToken));
 
     [HttpGet("{networkId:guid}")]
     [ValidateTenantScope]
