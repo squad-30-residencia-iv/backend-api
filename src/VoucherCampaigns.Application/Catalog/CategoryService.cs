@@ -8,7 +8,7 @@ namespace VoucherCampaigns.Application.Catalog;
 
 public interface ICategoryService
 {
-    Task<IReadOnlyList<CategoryResponse>> GetAllAsync(bool? activeOnly, CancellationToken cancellationToken = default);
+    Task<PagedResult<CategoryResponse>> GetAllAsync(bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default);
 
     Task<CategoryResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -21,10 +21,12 @@ public interface ICategoryService
 
 public class CategoryService(ICatalogRepository repository, TimeProvider timeProvider) : ICategoryService
 {
-    public async Task<IReadOnlyList<CategoryResponse>> GetAllAsync(bool? activeOnly, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<CategoryResponse>> GetAllAsync(
+        bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default)
     {
-        var items = await repository.GetAllCategoriesAsync(activeOnly, cancellationToken);
-        return items.Select(Map).ToList();
+        var paging = PageRequest.Parse(page, pageSize);
+        var items = await repository.GetAllCategoriesAsync(activeOnly, paging, cancellationToken);
+        return items.Map(Map);
     }
 
     public async Task<CategoryResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

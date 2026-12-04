@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Application.Ports;
 using VoucherCampaigns.Domain.Catalog;
 
@@ -20,11 +21,10 @@ public class CatalogRepository(AppDbContext context) : ICatalogRepository, IProd
         await ConstraintSave.SaveAsync(context, CatalogErrors.ProductCodeTakenCode, CatalogErrors.ProductCodeTakenMessage, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Category>> GetAllCategoriesAsync(bool? activeOnly, CancellationToken cancellationToken)
-    {
-        var query = ApplyActive(context.Categories.AsNoTracking(), activeOnly);
-        return await query.OrderBy(category => category.Name).ToListAsync(cancellationToken);
-    }
+    public Task<PagedResult<Category>> GetAllCategoriesAsync(bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) =>
+        ApplyActive(context.Categories.AsNoTracking(), activeOnly)
+            .OrderBy(category => category.Name).ThenBy(category => category.Id)
+            .ToPagedAsync(paging, cancellationToken);
 
     public Task<Category?> GetCategoryByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Categories.AsNoTracking().FirstOrDefaultAsync(category => category.Id == id, cancellationToken);
@@ -66,7 +66,7 @@ public class CatalogRepository(AppDbContext context) : ICatalogRepository, IProd
         context.Categories.AnyAsync(
             category => category.Name == name && (excludeId == null || category.Id != excludeId), cancellationToken);
 
-    public async Task<IReadOnlyList<Product>> GetProductsAsync(Guid? categoryId, bool? activeOnly, CancellationToken cancellationToken)
+    public Task<PagedResult<Product>> GetProductsAsync(Guid? categoryId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken)
     {
         var query = ApplyActive(context.Products.AsNoTracking(), activeOnly);
 
@@ -75,7 +75,7 @@ public class CatalogRepository(AppDbContext context) : ICatalogRepository, IProd
             query = query.Where(product => product.CategoryId == categoryId);
         }
 
-        return await query.OrderBy(product => product.Name).ToListAsync(cancellationToken);
+        return query.OrderBy(product => product.Name).ThenBy(product => product.Id).ToPagedAsync(paging, cancellationToken);
     }
 
     public Task<Product?> GetProductByIdAsync(Guid id, CancellationToken cancellationToken) =>

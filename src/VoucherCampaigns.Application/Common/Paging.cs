@@ -36,4 +36,11 @@ public readonly record struct PageRequest(int Skip, int Take)
 }
 
 /// <summary>Itens da página e o total da consulta inteira (vai no cabeçalho <c>X-Total-Count</c>).</summary>
-public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total);
+public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Total)
+{
+    /// <summary>Página de uma lista já carregada; sem página, a lista inteira.</summary>
+    public static PagedResult<T> Of(IReadOnlyList<T> all, PageRequest? paging) =>
+        paging is { } page ? new PagedResult<T>(all.Skip(page.Skip).Take(page.Take).ToList(), all.Count) : new PagedResult<T>(all, all.Count);
+
+    public PagedResult<TOut> Map<TOut>(Func<T, TOut> map) => new(Items.Select(map).ToList(), Total);
+}

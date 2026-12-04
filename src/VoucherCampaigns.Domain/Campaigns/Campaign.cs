@@ -83,6 +83,12 @@ public class Campaign
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// Versão da campanha exposta ao portal (spec GH-097, ARQ-01): nasce em 1 e soma 1 a cada gravação guardada. O portal a
+    /// devolve no <c>If-Match</c> para recusar a edição feita sobre uma versão antiga.
+    /// </summary>
+    public int Version { get; set; } = 1;
+
     public ICollection<CampaignItem> Items { get; set; } = [];
 
     public ICollection<CampaignScope> Scopes { get; set; } = [];

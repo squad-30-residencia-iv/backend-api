@@ -9,7 +9,7 @@ namespace VoucherCampaigns.Application.Organization;
 
 public interface IEstablishmentService
 {
-    Task<IReadOnlyList<EstablishmentResponse>> GetAllAsync(Guid? regionId, bool? activeOnly, CancellationToken cancellationToken = default);
+    Task<PagedResult<EstablishmentResponse>> GetAllAsync(Guid? regionId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default);
 
     Task<EstablishmentResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -28,16 +28,18 @@ public class EstablishmentService(
     ICurrentUser currentUser,
     TimeProvider timeProvider) : IEstablishmentService
 {
-    public async Task<IReadOnlyList<EstablishmentResponse>> GetAllAsync(Guid? regionId, bool? activeOnly, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<EstablishmentResponse>> GetAllAsync(
+        Guid? regionId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default)
     {
+        var paging = PageRequest.Parse(page, pageSize);
         var scopedRegionId = InputValues.RequiredId(regionId, nameof(CreateEstablishmentRequest.RegionId), OrganizationContract.RegionRequired);
 
         var region = await repository.GetRegionByIdAsync(scopedRegionId, cancellationToken)
             ?? throw new ResourceNotFoundException(OrganizationContract.RegionNotFound);
         NetworkScope.EnsureVisible(currentUser, region.NetworkId, () => new ResourceNotFoundException(OrganizationContract.RegionNotFound));
 
-        var items = await repository.GetEstablishmentsAsync(scopedRegionId, activeOnly, cancellationToken);
-        return items.Select(Map).ToList();
+        var items = await repository.GetEstablishmentsAsync(scopedRegionId, activeOnly, paging, cancellationToken);
+        return items.Map(Map);
     }
 
     public async Task<EstablishmentResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

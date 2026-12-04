@@ -1,10 +1,15 @@
 namespace VoucherCampaigns.Application.Vouchers;
 
-/// <summary>Consulta dos vouchers do cliente com o CPF no corpo (spec GH-066, D-9).</summary>
+/// <summary>
+/// Consulta dos vouchers do cliente com o CPF no corpo (spec GH-066, D-9), com a página opcional (spec GH-097, PERF-03):
+/// sem <c>Page</c> e sem <c>PageSize</c>, traz todos.
+/// </summary>
 public record CustomerVouchersSearchRequest(
     [System.ComponentModel.DataAnnotations.Required(ErrorMessage = ConcessionContract.CustomerDocumentRequired)]
     string? Document,
-    string? Status);
+    string? Status,
+    int? Page = null,
+    int? PageSize = null);
 
 /// <summary>Mensagens de contrato e de recurso ausente das rotas de concessão (spec GH-045, 2.3).</summary>
 public static class ConcessionContract

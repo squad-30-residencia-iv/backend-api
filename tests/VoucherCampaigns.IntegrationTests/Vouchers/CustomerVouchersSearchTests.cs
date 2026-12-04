@@ -18,7 +18,7 @@ public class CustomerVouchersSearchTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Search_ReturnsTheSameAsTheOldRoute_AndTheOldRouteIsMarkedDeprecated()
+    public async Task Search_ReturnsTheCustomerVouchers_AndTheOldGetRouteIsGone()
     {
         var scenario = await ApprovedCampaignAsync(_factory);
         var satellite = Satellite(_factory);
@@ -31,8 +31,8 @@ public class CustomerVouchersSearchTests : IClassFixture<ApiFactory>
         searched.EnsureSuccessStatusCode();
         Assert.Equal(voucher.Id, Assert.Single((await searched.Content.ReadFromJsonAsync<List<VoucherResponseDto>>())!).Id);
         Assert.False(searched.Headers.Contains("Deprecation"));
-        Assert.Equal("true", Assert.Single(old.Headers.GetValues("Deprecation")));
-        Assert.Contains("customers/vouchers/search", Assert.Single(old.Headers.GetValues("Link")));
+        // Spec GH-097 (SEC-06): a rota com o CPF na URL saiu.
+        Assert.Equal(HttpStatusCode.NotFound, old.StatusCode);
     }
 
     [Fact]

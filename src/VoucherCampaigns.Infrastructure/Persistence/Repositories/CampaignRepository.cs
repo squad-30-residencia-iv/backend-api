@@ -98,6 +98,9 @@ public class CampaignRepository(AppDbContext context) : ICampaignRepository
         var loadedUpdatedAt = DateTime.SpecifyKind(
             context.Entry(campaign).Property(item => item.UpdatedAt).OriginalValue, DateTimeKind.Utc);
 
+        // A versão exposta ao portal (spec GH-097, ARQ-01) sobe no mesmo comando que reivindica a linha.
+        campaign.Version = context.Entry(campaign).Property(item => item.Version).OriginalValue + 1;
+
         // Duas requisições no mesmo instante (ou o relógio parado dos testes) teriam a mesma marca: a segunda passaria.
         if (campaign.UpdatedAt <= loadedUpdatedAt)
         {
@@ -110,7 +113,11 @@ public class CampaignRepository(AppDbContext context) : ICampaignRepository
         // commit da primeira, não encontra mais o updated_at que leu; no SQLite o escritor é único.
         var claimed = await context.Campaigns
             .Where(item => item.Id == campaign.Id && item.UpdatedAt == loadedUpdatedAt)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.UpdatedAt, campaign.UpdatedAt), cancellationToken);
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(item => item.UpdatedAt, campaign.UpdatedAt)
+                    .SetProperty(item => item.Version, campaign.Version),
+                cancellationToken);
 
         if (claimed == 0)
         {

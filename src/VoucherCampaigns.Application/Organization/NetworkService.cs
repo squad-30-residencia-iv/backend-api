@@ -9,7 +9,7 @@ namespace VoucherCampaigns.Application.Organization;
 
 public interface INetworkService
 {
-    Task<IReadOnlyList<NetworkResponse>> GetAllAsync(bool? activeOnly, CancellationToken cancellationToken = default);
+    Task<PagedResult<NetworkResponse>> GetAllAsync(bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default);
 
     Task<NetworkResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -22,23 +22,22 @@ public interface INetworkService
 
 public class NetworkService(IOrganizationRepository repository, ICurrentUser currentUser, TimeProvider timeProvider) : INetworkService
 {
-    public async Task<IReadOnlyList<NetworkResponse>> GetAllAsync(bool? activeOnly, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<NetworkResponse>> GetAllAsync(
+        bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default)
     {
+        var paging = PageRequest.Parse(page, pageSize);
+
         // O administrador da plataforma enxerga todas as redes; os demais, só a do token.
         if (currentUser.IsPlatformAdmin)
         {
-            var networks = await repository.GetNetworksAsync(activeOnly, cancellationToken);
-            return networks.Select(Map).ToList();
+            var networks = await repository.GetNetworksAsync(activeOnly, paging, cancellationToken);
+            return networks.Map(Map);
         }
 
         var network = await repository.GetNetworkByIdAsync(currentUser.NetworkId, cancellationToken);
+        IReadOnlyList<NetworkResponse> own = network is null || !Matches(network.IsActive, activeOnly) ? [] : [Map(network)];
 
-        if (network is null || !Matches(network.IsActive, activeOnly))
-        {
-            return [];
-        }
-
-        return [Map(network)];
+        return PagedResult<NetworkResponse>.Of(own, paging);
     }
 
     public async Task<NetworkResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

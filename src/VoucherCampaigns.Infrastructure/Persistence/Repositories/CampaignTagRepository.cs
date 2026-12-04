@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using VoucherCampaigns.Application.Campaigns;
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Domain.Campaigns;
 
 namespace VoucherCampaigns.Infrastructure.Persistence.Repositories;
@@ -7,7 +8,7 @@ namespace VoucherCampaigns.Infrastructure.Persistence.Repositories;
 /// <summary>Tags de campanha da rede (spec GH-077).</summary>
 public class CampaignTagRepository(AppDbContext context) : ICampaignTagRepository
 {
-    public async Task<IReadOnlyList<CampaignTag>> ListAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken)
+    public Task<PagedResult<CampaignTag>> ListAsync(Guid networkId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken)
     {
         var query = context.CampaignTags.AsNoTracking().Where(tag => tag.NetworkId == networkId);
 
@@ -16,7 +17,7 @@ public class CampaignTagRepository(AppDbContext context) : ICampaignTagRepositor
             query = query.Where(tag => tag.IsActive == active);
         }
 
-        return await query.OrderBy(tag => tag.NormalizedName).ToListAsync(cancellationToken);
+        return query.OrderBy(tag => tag.NormalizedName).ThenBy(tag => tag.Id).ToPagedAsync(paging, cancellationToken);
     }
 
     public Task<CampaignTag?> FindAsync(Guid id, CancellationToken cancellationToken) =>

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Application.Ports;
 using VoucherCampaigns.Domain.Organization;
 
@@ -21,11 +22,10 @@ public class OrganizationRepository(AppDbContext context) : IOrganizationReposit
             context, OrganizationErrors.EstablishmentCodeTakenCode, OrganizationErrors.EstablishmentCodeTakenMessage, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Network>> GetNetworksAsync(bool? activeOnly, CancellationToken cancellationToken)
-    {
-        var query = Active(context.Networks.AsNoTracking(), activeOnly);
-        return await query.OrderBy(network => network.Name).ToListAsync(cancellationToken);
-    }
+    public Task<PagedResult<Network>> GetNetworksAsync(bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) =>
+        Active(context.Networks.AsNoTracking(), activeOnly)
+            .OrderBy(network => network.Name).ThenBy(network => network.Id)
+            .ToPagedAsync(paging, cancellationToken);
 
     public Task<Network?> GetNetworkByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Networks.AsNoTracking().FirstOrDefaultAsync(network => network.Id == id, cancellationToken);
@@ -74,11 +74,10 @@ public class OrganizationRepository(AppDbContext context) : IOrganizationReposit
     public Task<bool> ExistsNetworkByNameAsync(string name, Guid? excludeId, CancellationToken cancellationToken) =>
         context.Networks.AnyAsync(network => network.Name == name && (excludeId == null || network.Id != excludeId), cancellationToken);
 
-    public async Task<IReadOnlyList<Region>> GetRegionsAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken)
-    {
-        var query = Active(context.Regions.AsNoTracking().Where(region => region.NetworkId == networkId), activeOnly);
-        return await query.OrderBy(region => region.Name).ToListAsync(cancellationToken);
-    }
+    public Task<PagedResult<Region>> GetRegionsAsync(Guid networkId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) =>
+        Active(context.Regions.AsNoTracking().Where(region => region.NetworkId == networkId), activeOnly)
+            .OrderBy(region => region.Name).ThenBy(region => region.Id)
+            .ToPagedAsync(paging, cancellationToken);
 
     public Task<Region?> GetRegionByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Regions.AsNoTracking().FirstOrDefaultAsync(region => region.Id == id, cancellationToken);
@@ -120,15 +119,15 @@ public class OrganizationRepository(AppDbContext context) : IOrganizationReposit
             region => region.NetworkId == networkId && region.Name == name && (excludeId == null || region.Id != excludeId),
             cancellationToken);
 
-    public async Task<IReadOnlyList<Establishment>> GetEstablishmentsAsync(Guid regionId, bool? activeOnly, CancellationToken cancellationToken)
-    {
-        var query = Active(
-            context.Establishments.AsNoTracking()
-                .Include(establishment => establishment.Channels)
-                .Where(establishment => establishment.RegionId == regionId),
-            activeOnly);
-        return await query.OrderBy(establishment => establishment.Name).ToListAsync(cancellationToken);
-    }
+    public Task<PagedResult<Establishment>> GetEstablishmentsAsync(
+        Guid regionId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) =>
+        Active(
+                context.Establishments.AsNoTracking()
+                    .Include(establishment => establishment.Channels)
+                    .Where(establishment => establishment.RegionId == regionId),
+                activeOnly)
+            .OrderBy(establishment => establishment.Name).ThenBy(establishment => establishment.Id)
+            .ToPagedAsync(paging, cancellationToken);
 
     public Task<Establishment?> GetEstablishmentByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Establishments.AsNoTracking()

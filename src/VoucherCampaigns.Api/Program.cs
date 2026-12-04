@@ -2,6 +2,7 @@ using DotNetEnv;
 using Microsoft.Net.Http.Headers;
 using VoucherCampaigns.Api.Authentication;
 using VoucherCampaigns.Api.Configuration;
+using VoucherCampaigns.Api.Controllers;
 using VoucherCampaigns.Api.Cors;
 using VoucherCampaigns.Api.Errors;
 using VoucherCampaigns.Api.Vouchers;
@@ -80,7 +81,9 @@ if (portalCors.AllowedOrigins.Count > 0)
 {
     app.UseCors(policy => policy
         .WithOrigins([.. portalCors.AllowedOrigins])
-        .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType, SessionCookie.CsrfHeader)
+        .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType, SessionCookie.CsrfHeader, HeaderNames.IfMatch)
+        // Spec GH-097: o portal lê a versão da campanha (ARQ-01) e o total das listas paginadas (PERF-03).
+        .WithExposedHeaders(HeaderNames.ETag, PagingHeaders.TotalCount)
         .AllowCredentials()
         .WithMethods(HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Delete));
 }

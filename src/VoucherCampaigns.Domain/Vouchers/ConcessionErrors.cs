@@ -27,4 +27,8 @@ public static class ConcessionErrors
 
     public const string AlreadyConfirmedCode = "CONCESSION_ALREADY_CONFIRMED";
     public const string AlreadyConfirmedMessage = "Esta concessão já foi confirmada.";
+
+    /// <summary>Spec GH-097 (SEC-23): a transação repetida chegou com outro pedido. Vale para a concessão e para o resgate.</summary>
+    public const string PayloadMismatchCode = "TRANSACTION_PAYLOAD_MISMATCH";
+    public const string PayloadMismatchMessage = "Esta transação já foi enviada com outros dados. Use outro transactionId para uma compra diferente.";
 }

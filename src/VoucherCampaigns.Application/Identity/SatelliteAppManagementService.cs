@@ -52,12 +52,14 @@ public class SatelliteAppManagementService(
         return new CreateSatelliteAppResponse(ToResponse(app), secret);
     }
 
-    public async Task<IReadOnlyList<SatelliteAppItemResponse>> GetByNetworkAsync(Guid networkId, CancellationToken cancellationToken)
+    public async Task<PagedResult<SatelliteAppItemResponse>> GetByNetworkAsync(
+        Guid networkId, int? page, int? pageSize, CancellationToken cancellationToken)
     {
+        var paging = PageRequest.Parse(page, pageSize);
         var scoped = InputValues.RequiredId(networkId, nameof(networkId), SatelliteAppContract.NetworkRequired);
-        var list = await apps.ListByNetworkAsync(scoped, cancellationToken);
+        var list = await apps.ListByNetworkAsync(scoped, paging, cancellationToken);
 
-        return list.Select(ToResponse).ToList();
+        return list.Map(ToResponse);
     }
 
     public async Task<SatelliteAppItemResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken)

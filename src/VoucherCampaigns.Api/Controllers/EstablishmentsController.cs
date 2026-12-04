@@ -21,8 +21,10 @@ public class EstablishmentsController(IEstablishmentService establishmentService
     public async Task<ActionResult<IReadOnlyList<EstablishmentResponse>>> GetAll(
         [FromQuery, Required(ErrorMessage = OrganizationContract.RegionRequired)] Guid? regionId,
         [FromQuery] bool? activeOnly,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
         CancellationToken cancellationToken) =>
-        Ok(await establishmentService.GetAllAsync(regionId, activeOnly, cancellationToken));
+        this.OkPage(await establishmentService.GetAllAsync(regionId, activeOnly, page, pageSize, cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<EstablishmentResponse>(StatusCodes.Status200OK)]

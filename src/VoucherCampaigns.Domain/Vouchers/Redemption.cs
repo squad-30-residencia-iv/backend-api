@@ -31,6 +31,9 @@ public class Redemption
     /// <summary>Identificador da compra no satélite: um voucher por compra (US-07.3, cenário 4) e idempotência (cenário 5).</summary>
     public string TransactionId { get; set; } = string.Empty;
 
+    /// <summary>Impressão (SHA-256) do pedido canônico (spec GH-097, SEC-23); nula nos resgates gravados antes dela.</summary>
+    public string? RequestHash { get; set; }
+
     /// <summary>CPF, só dígitos.</summary>
     public string CustomerDocument { get; set; } = string.Empty;
 
