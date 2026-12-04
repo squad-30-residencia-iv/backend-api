@@ -51,7 +51,7 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
   ```
 - Para rodar a suíte de integração no PostgreSQL (com `docker compose up -d`), defina `TEST_POSTGRES_CONNECTION` sem o nome do banco. Cada `new ApiFactory()` cria um banco `vc_tests_*` próprio e o apaga no fim; sem a variável, os testes usam SQLite:
   ```bash
-  TEST_POSTGRES_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres" dotnet test
+  TEST_POSTGRES_CONNECTION="Host=localhost;Port=5433;Username=postgres;Password=postgres" dotnet test
   ```
 - Nos testes, não fixe o provider: compare com `factory.Provider` (ou `ApiFactory.DefaultProvider`), para o mesmo teste valer nos dois bancos.
 
@@ -208,6 +208,18 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 - **Listagens:** `PageRequest.Parse(page, pageSize)` (sem os dois, traz tudo) e o total em `X-Total-Count` (`PagingHeaders`). O status efetivo no SQL está em `EffectiveStatusFilters`; ao mudar `Campaign.EffectiveStatus` ou `Voucher.EffectiveStatus`, mude os predicados junto (o teste `CampaignStatusFilterInTheDatabase_...` confere a paridade).
 - **Concessão:** `GetApprovedCampaignsAsync(networkId, utcNow)` só traz agendada, ativa ou pausada dentro da vigência; o resto não chega ao avaliador (`NoCampaignMatched`).
 - **Trilha:** seção que pode crescer com a lista precisa de resumo próprio (alvos, alvos de resgate, escopo, público), com o que entrou e saiu no depois, senão dois resumos iguais escondem a troca. `AppendAudit` grava `truncated` se ainda passar de `AuditJson.MaxPayloadLength`.
+
+### [Skill] Rede do recurso × rede informada (spec GH-095)
+
+- **Recurso carregado pelo id** (rota ou id no corpo): `NetworkScope.EnsureVisible(currentUser, recurso.NetworkId, () => <exceção de "não encontrado" do recurso>)`. Outra rede responde igual ao inexistente (`404`, ou o `422` do campo), para não revelar que o id existe (SEC-14).
+- **Rede informada por quem chama** (`networkId` no filtro ou no corpo, `/networks/{id}`): `NetworkScope.Ensure` e o `[ValidateTenantScope]`, com `403 SCOPE_FORBIDDEN` (US-02.5).
+- Serviços novos da Application são registrados em `Application/DependencyInjection.cs` (`AddApplication()`); configuração nova é conferida em `StartupConfiguration.ValidateConfiguration`, que roda antes do `--migrate`.
+
+### [Skill] Motor e contrato (spec GH-097)
+
+- **Listagem nova:** paginação opcional desde o início. O repositório recebe `PageRequest?`, ordena com o id no desempate e termina em `ToPagedAsync` (`QueryPaging`); o controller devolve `this.OkPage(result)`, que escreve o `X-Total-Count`.
+- **Escrita da campanha:** carregue por `RequireExistingAsync`/`RequireForUpdateAsync` (conferem o `If-Match`) e grave por `SaveGuardedAsync` (sobe a `version`). Uma escrita que fuja desses dois não conta versão nem recusa a edição antiga.
+- **Idempotência por `transactionId`:** toda devolução da transação repetida passa por `PurchaseFingerprint.EnsureSame`. Campo novo que muda a compra entra no texto canônico de `PurchaseFingerprint`; atributo do público não entra.
 
 ### [Skill] Dependências entre Camadas
 

@@ -1,10 +1,11 @@
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Domain.Catalog;
 
 namespace VoucherCampaigns.Application.Ports;
 
 public interface ICatalogRepository
 {
-    Task<IReadOnlyList<Category>> GetAllCategoriesAsync(bool? activeOnly, CancellationToken cancellationToken);
+    Task<PagedResult<Category>> GetAllCategoriesAsync(bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken);
 
     Task<Category?> GetCategoryByIdAsync(Guid id, CancellationToken cancellationToken);
 
@@ -14,7 +15,7 @@ public interface ICatalogRepository
 
     Task<bool> ExistsCategoryByNameAsync(string name, Guid? excludeId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Product>> GetProductsAsync(Guid? categoryId, bool? activeOnly, CancellationToken cancellationToken);
+    Task<PagedResult<Product>> GetProductsAsync(Guid? categoryId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken);
 
     Task<Product?> GetProductByIdAsync(Guid id, CancellationToken cancellationToken);
 

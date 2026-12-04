@@ -1,10 +1,11 @@
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Domain.Organization;
 
 namespace VoucherCampaigns.Application.Ports;
 
 public interface IOrganizationRepository
 {
-    Task<IReadOnlyList<Network>> GetNetworksAsync(bool? activeOnly, CancellationToken cancellationToken);
+    Task<PagedResult<Network>> GetNetworksAsync(bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken);
 
     Task<Network?> GetNetworkByIdAsync(Guid id, CancellationToken cancellationToken);
 
@@ -14,7 +15,7 @@ public interface IOrganizationRepository
 
     Task<bool> ExistsNetworkByNameAsync(string name, Guid? excludeId, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<Region>> GetRegionsAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken);
+    Task<PagedResult<Region>> GetRegionsAsync(Guid networkId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken);
 
     Task<Region?> GetRegionByIdAsync(Guid id, CancellationToken cancellationToken);
 
@@ -25,7 +26,7 @@ public interface IOrganizationRepository
     Task<bool> ExistsRegionByNameInNetworkAsync(Guid networkId, string name, Guid? excludeId, CancellationToken cancellationToken);
 
     /// <summary>Lojas da região, com os canais carregados.</summary>
-    Task<IReadOnlyList<Establishment>> GetEstablishmentsAsync(Guid regionId, bool? activeOnly, CancellationToken cancellationToken);
+    Task<PagedResult<Establishment>> GetEstablishmentsAsync(Guid regionId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken);
 
     /// <summary>Loja com os canais carregados.</summary>
     Task<Establishment?> GetEstablishmentByIdAsync(Guid id, CancellationToken cancellationToken);

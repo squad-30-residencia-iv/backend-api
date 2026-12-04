@@ -13,6 +13,7 @@ public class ConcessionConfiguration : IEntityTypeConfiguration<Concession>
         builder.Property(concession => concession.Id).ValueGeneratedNever();
 
         builder.Property(concession => concession.TransactionId).HasMaxLength(100).IsRequired();
+        builder.Property(concession => concession.RequestHash).HasMaxLength(64);
         builder.Property(concession => concession.CustomerDocument).HasMaxLength(11).IsRequired();
         builder.Property(concession => concession.Channel).HasConversion<string>().HasMaxLength(20);
         builder.Property(concession => concession.TotalAmount).HasPrecision(10, 2);

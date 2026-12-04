@@ -147,27 +147,35 @@ public class CatalogAndOrganizationEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task HierarchyReads_OutsideCallerNetwork_ReturnScopeForbidden()
+    public async Task HierarchyReads_OutsideCallerNetwork_HideTheRecordOrRefuseTheNetwork()
     {
         var foreignNetwork = await CreateNetworkAsync(Unique("Rede"));
         var foreignRegion = await CreateRegionAsync(foreignNetwork.Id, Unique("Regiao"));
         var foreignStore = await CreateEstablishmentAsync(foreignRegion.Id, UniqueCode(), Unique("Loja"), "Physical");
 
-        string[] urls =
-        [
-            $"/api/v1/networks/{foreignNetwork.Id}",
-            $"/api/v1/regions?networkId={foreignNetwork.Id}",
-            $"/api/v1/regions/{foreignRegion.Id}",
-            $"/api/v1/establishments?regionId={foreignRegion.Id}",
-            $"/api/v1/establishments/{foreignStore.Id}"
-        ];
+        // A rede informada por quem chama continua 403: a resposta não depende de ela existir (spec GH-095, SEC-14).
+        string[] networkUrls = [$"/api/v1/networks/{foreignNetwork.Id}", $"/api/v1/regions?networkId={foreignNetwork.Id}"];
 
-        foreach (var url in urls)
+        foreach (var url in networkUrls)
         {
             var response = await Client().GetAsync(url);
 
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
             Assert.Equal("SCOPE_FORBIDDEN", (await TestAuth.ReadProblemAsync(response)).GetProperty("code").GetString());
+        }
+
+        // Região e loja de outra rede respondem igual às inexistentes.
+        (string Foreign, string Unknown, string Detail)[] records =
+        [
+            ($"/api/v1/regions/{foreignRegion.Id}", $"/api/v1/regions/{Guid.NewGuid()}", OrganizationContract.RegionNotFound),
+            ($"/api/v1/establishments?regionId={foreignRegion.Id}", $"/api/v1/establishments?regionId={Guid.NewGuid()}", OrganizationContract.RegionNotFound),
+            ($"/api/v1/establishments/{foreignStore.Id}", $"/api/v1/establishments/{Guid.NewGuid()}", OrganizationContract.EstablishmentNotFound)
+        ];
+
+        foreach (var (foreign, unknown, detail) in records)
+        {
+            await TestAuth.AssertHiddenAsync(await Client().GetAsync(foreign), detail);
+            await TestAuth.AssertHiddenAsync(await Client().GetAsync(unknown), detail);
         }
 
         var asAdmin = await Admin().GetAsync($"/api/v1/establishments/{foreignStore.Id}");

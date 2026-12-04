@@ -99,13 +99,13 @@ public class CampaignCycleEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Duplicate_FromAnotherNetwork_ReturnsForbidden()
+    public async Task Duplicate_FromAnotherNetwork_ReturnsNotFound()
     {
         var sourceId = await ReadyCampaign.CreateAsync(Client());
 
         var response = await Client(Roles.Analista, TestAuth.OtherNetworkId).PostAsync($"{Route}/{sourceId}/duplicate", null);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await TestAuth.AssertHiddenAsync(response, CampaignContract.CampaignNotFound);
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public class CampaignCycleEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task PauseAndEnd_ByAdministratorOrAnotherNetwork_ReturnForbidden()
+    public async Task PauseAndEnd_ByAdministratorIsForbidden_AndFromAnotherNetworkIsNotFound()
     {
         var id = await ApprovedCampaignAsync();
         _factory.Clock.UtcNow = DuringPeriod;
@@ -190,7 +190,7 @@ public class CampaignCycleEndpointTests : IClassFixture<ApiFactory>
         var otherNetwork = await Client(Roles.Gestor, TestAuth.OtherNetworkId).PostAsync($"{Route}/{id}/end", null);
 
         Assert.Equal(HttpStatusCode.Forbidden, admin.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, otherNetwork.StatusCode);
+        await TestAuth.AssertHiddenAsync(otherNetwork, CampaignContract.CampaignNotFound);
     }
 
     private async Task<Guid> ApprovedCampaignAsync()

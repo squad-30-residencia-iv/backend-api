@@ -350,15 +350,14 @@ public class CampaignConfigurationEndpointTests : IClassFixture<ApiFactory>
     [Theory]
     [InlineData("items")]
     [InlineData("quantities")]
-    public async Task Put_ForCampaignOfAnotherNetwork_ReturnsScopeForbidden(string resource)
+    public async Task Put_ForCampaignOfAnotherNetwork_ReturnsNotFound(string resource)
     {
         var otherNetwork = await AddNetworkAsync();
         var foreign = await CreateCampaignAsync(Client(networkId: otherNetwork), otherNetwork);
 
         var response = await Client().PutAsync($"{Route}/{foreign}/{resource}", Json(ValidBody(resource)));
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("SCOPE_FORBIDDEN", (await TestAuth.ReadProblemAsync(response)).GetProperty("code").GetString());
+        await TestAuth.AssertHiddenAsync(response, CampaignContract.CampaignNotFound);
     }
 
     [Theory]

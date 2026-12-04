@@ -1,10 +1,11 @@
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Domain.Customers;
 
 namespace VoucherCampaigns.Application.Customers;
 
 public interface ICustomerGroupRepository
 {
-    Task<IReadOnlyList<CustomerGroup>> ListAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken);
+    Task<PagedResult<CustomerGroup>> ListAsync(Guid networkId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken);
 
     Task<CustomerGroup?> FindAsync(Guid id, CancellationToken cancellationToken);
 

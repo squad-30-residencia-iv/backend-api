@@ -1,6 +1,6 @@
 # Integração do satélite: público elegível
 
-Contrato para o PDV e o e-commerce (spec `GH-066`, D-10; ponto 5 do cliente). O público elegível é avaliado no momento da emissão, com os dados que o satélite manda na própria concessão. A plataforma não guarda cadastro nem histórico de compras dos clientes (decisões D2 e D4).
+Contrato para o PDV e o e-commerce (spec `GH-066`, D-10; ponto 5 do cliente). O fluxo completo da venda, o token e os erros estão em [integracao-pdv.md](integracao-pdv.md). O público elegível é avaliado no momento da emissão, com os dados que o satélite manda na própria concessão. A plataforma não guarda cadastro nem histórico de compras dos clientes (decisões D2 e D4).
 
 ## 1. Descobrir o que cada campanha pede
 
@@ -58,7 +58,7 @@ POST /api/v1/satellite/concessions
 
 ## 4. Consultar os vouchers do cliente
 
-Use `POST /api/v1/satellite/customers/vouchers/search` com `{ "document": "...", "status": "Available" }` no corpo. A rota antiga `GET /satellite/customers/{cpf}/vouchers` continua funcionando, mas está obsoleta (cabeçalho `Deprecation`), porque deixa o CPF em logs de acesso.
+Use `POST /api/v1/satellite/customers/vouchers/search` com `{ "document": "...", "status": "Available" }` no corpo. A rota antiga `GET /satellite/customers/{cpf}/vouchers` foi retirada (spec GH-097), porque deixava o CPF em logs de acesso.
 
 ## Pontos a confirmar com o PDV
 

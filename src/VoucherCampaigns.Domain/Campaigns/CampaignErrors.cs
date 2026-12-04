@@ -20,6 +20,10 @@ public static class CampaignErrors
     /// status. A segunda é recusada para não somar listas nem aprovar duas vezes.
     /// </summary>
     public const string ConcurrentUpdateCode = "CAMPAIGN_CONCURRENT_UPDATE";
+    /// <summary>Spec GH-097 (ARQ-01): o <c>If-Match</c> não é a versão atual; responde 412.</summary>
+    public const string VersionMismatchCode = "CAMPAIGN_VERSION_MISMATCH";
+    public const string VersionMismatchMessage = "A campanha foi alterada depois que você a abriu. Recarregue e tente de novo.";
+
     public const string ConcurrentUpdateMessage = "A campanha foi alterada por outra requisição ao mesmo tempo. Recarregue e tente de novo.";
 
     public const string NotDraftCode = "CAMPAIGN_NOT_DRAFT";

@@ -22,8 +22,10 @@ public class RegionsController(IRegionService regionService) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<RegionResponse>>> GetAll(
         [FromQuery, Required(ErrorMessage = OrganizationContract.NetworkRequired)] Guid? networkId,
         [FromQuery] bool? activeOnly,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
         CancellationToken cancellationToken) =>
-        Ok(await regionService.GetAllAsync(networkId, activeOnly, cancellationToken));
+        this.OkPage(await regionService.GetAllAsync(networkId, activeOnly, page, pageSize, cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<RegionResponse>(StatusCodes.Status200OK)]

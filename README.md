@@ -94,7 +94,7 @@ dotnet tool restore                              # instala o dotnet-ef definido 
 dotnet run --project src/VoucherCampaigns.Api    # sobe a API em http://localhost:5026
 ```
 
-Sem nenhuma configuração extra, a API usa **SQLite** (`src/VoucherCampaigns.Api/vouchercampaigns.db`) e aplica as migrações pendentes na inicialização. Rotas de verificação:
+O `.env` fica na raiz do repositório (a pasta do `VoucherCampaigns.slnx`); a API não lê `.env` de nenhuma outra pasta. Sem nenhuma configuração extra, em `Development` a API usa **SQLite** (`src/VoucherCampaigns.Api/vouchercampaigns.db`) e aplica as migrações pendentes na inicialização. Rotas de verificação:
 
 - `GET /health`: estado da aplicação e do banco.
 - `GET /api/v1/system/status`: provider ativo, teste de conexão e migrações aplicadas; só o administrador (spec `GH-066`, D-8). O `/health` segue anônimo.
@@ -144,6 +144,8 @@ O `status` devolvido é o **efetivo** (PR-04). Uma campanha aprovada como `Sched
 
 ### Aplicações satélites (US-07.5)
 
+O guia para o time do PDV (credencial, token, fluxo da venda, erros, novas tentativas e homologação) está em [`docs/integracao-pdv.md`](docs/integracao-pdv.md). Esta seção e as seguintes resumem as rotas.
+
 PDV, e-commerce e app usam credencial própria, separada do login de usuário:
 
 1. `POST /api/v1/satellite/token` com `{ "clientId": "...", "clientSecret": "..." }` devolve `accessToken` (60 min), `tokenType` `Bearer` e `scopes`.
@@ -157,9 +159,9 @@ Credencial errada → `401 AUTH_INVALID_CLIENT`; escopo ausente → `403 AUTH_FO
 
 Com o carrinho fechado e antes do pagamento, o satélite pede a concessão; depois do pagamento, confirma ou desfaz. Todas as rotas exigem o token de aplicação com o escopo `vouchers:issue`; a rede é a da aplicação.
 
-1. `POST /api/v1/satellite/concessions` com a compra: `transactionId` (único por rede, chave de idempotência), `customer.document` (CPF), `establishmentId`, `channel` (`Physical` ou `Virtual`), `totalAmount` (bruto), `items[]` (`productCode`, `quantity`, `unitPrice`) e, opcional, `customerPurchaseCount`. Resposta `200` sempre que a compra foi avaliada: `status` `Provisional` com `voucher` e `reservedUntil`, ou `NotGranted` com `reason` (`NoCampaignMatched`, `CampaignNotActive`, `CampaignSoldOut`, `TargetSoldOut`, `CustomerLimitReached`, `CustomerNotEligible`). Não haver concessão não é erro: a venda segue. Repetir a mesma `transactionId` devolve a concessão original.
+1. `POST /api/v1/satellite/concessions` com a compra: `transactionId` (único por rede, chave de idempotência), `customer.document` (CPF), `establishmentId`, `channel` (`Physical` ou `Virtual`), `totalAmount` (bruto), `items[]` (`productCode`, `quantity`, `unitPrice`) e, opcional, `customerPurchaseCount`. Resposta `200` sempre que a compra foi avaliada: `status` `Provisional` com `voucher` e `reservedUntil`, ou `NotGranted` com `reason` (`NoCampaignMatched`, `CampaignNotActive`, `CampaignSoldOut`, `TargetSoldOut`, `CustomerLimitReached`, `CustomerNotEligible`). Não haver concessão não é erro: a venda segue. Repetir a mesma `transactionId` com a mesma compra devolve a concessão original; com outra compra, `422 TRANSACTION_PAYLOAD_MISMATCH` (spec GH-097).
 2. `POST /api/v1/satellite/concessions/{id}/confirm` depois do pagamento: o voucher passa a `Available` e o saldo é consumido. `POST .../cancel` se a venda não se concluir: o voucher é descartado e o saldo devolvido. Os dois são idempotentes. Sem confirmação em `Vouchers:ReservationMinutes` (padrão 15), a reserva expira sozinha e a confirmação responde `422 CONCESSION_RESERVATION_EXPIRED`.
-3. `GET /api/v1/satellite/concessions/{id}` mostra o estado atual; `GET /api/v1/satellite/customers/{cpf}/vouchers?status=` lista os vouchers do cliente com o status efetivo (`Provisional`, `Available`, `Redeemed`, `Expired`, `Cancelled`).
+3. `GET /api/v1/satellite/concessions/{id}` mostra o estado atual; `POST /api/v1/satellite/customers/vouchers/search` com `{ "document", "status", "page", "pageSize" }` lista os vouchers do cliente com o status efetivo (`Provisional`, `Available`, `Redeemed`, `Expired`, `Cancelled`).
 
 Regras aplicadas: só campanha efetivamente ativa, cujo escopo contempla a loja e o canal, com as condições de geração satisfeitas; uma compra gera no máximo um voucher (maior benefício nesta compra, depois a que termina primeiro, depois a aprovada primeiro); saldo da campanha, cota do alvo e limite por cliente; validade calculada na emissão (prazo relativo com teto, ou data fixa, até 23:59:59). Loja inativa, inexistente ou que não opera o canal → `422` com `code` `ISSUANCE_*`. O smoke test `python -I scripts/smoke/motor.py http://localhost:5026` percorre o fluxo com a API no ar.
 
@@ -169,14 +171,14 @@ A campanha pode ser para todos os clientes ou para um público restrito, com cri
 
 - `PUT /api/v1/campaigns/{id}/audience` com `{ "audienceType": "Restricted", "criteria": [...] }`, só em rascunho. Tipos: `AgeRange` (`minAge`, `maxAge`), `Location` (`states`, `cityCodes` IBGE), `LoyaltyMember`, `TotalSpent` (`minAmount`, `windowDays`), `PurchaseFrequency` (`minPurchases`, `windowDays`), `PurchasedCategory` (`categoryId`, `windowDays`) e `SpecificCustomers` (`documents`, até 10.000 CPFs com dígito verificador). `AllCustomers` não aceita critérios e apaga os anteriores. O `CampaignResponse` traz `eligibility.criteria`; a lista de CPFs aparece só como `customerCount` e sai paginada em `GET /api/v1/campaigns/{id}/audience/customers?page=&pageSize=`.
 - `POST /api/v1/campaigns/{id}/eligibility/simulate` com `{ "customer": {...} }`: resultado critério a critério (`Met`, `NotMet`, `Missing`), sem emitir voucher nem gravar nada.
-- Na concessão, o satélite manda em `customer` os atributos que a campanha pede (`birthDate`, `state`, `cityCode`, `loyaltyMember` e `history[]` com `windowDays`, `totalSpent`, `purchaseCount`, `productCodes`). `GET /api/v1/satellite/campaigns` informa `requiredAttributes` e `historyWindows` de cada campanha. Atributo ausente conta como não atendido. O inelegível não reserva saldo; se outra campanha servir, ela concede, senão a resposta é `NotGranted` com `CustomerNotEligible`. A concessão guarda os atributos usados e o resultado de cada critério; o resgate não reavalia o público. Na auditoria da edição, a lista aparece só como quantidade e quantos CPFs entraram e saíram (`customerChanges`). Quem nasceu em 29/02 completa a idade em 28/02 nos anos não bissextos. Smoke: `python -I scripts/smoke/publico.py http://localhost:5091`. Contrato completo para o PDV, com exemplo: `docs/integracao-satelite-publico-elegivel.md`. A consulta de vouchers do cliente passou para `POST /api/v1/satellite/customers/vouchers/search` com o CPF no corpo; a `GET .../customers/{cpf}/vouchers` responde com `Deprecation` até o PDV migrar (spec `GH-066`, D-9).
+- Na concessão, o satélite manda em `customer` os atributos que a campanha pede (`birthDate`, `state`, `cityCode`, `loyaltyMember` e `history[]` com `windowDays`, `totalSpent`, `purchaseCount`, `productCodes`). `GET /api/v1/satellite/campaigns` informa `requiredAttributes` e `historyWindows` de cada campanha. Atributo ausente conta como não atendido. O inelegível não reserva saldo; se outra campanha servir, ela concede, senão a resposta é `NotGranted` com `CustomerNotEligible`. A concessão guarda os atributos usados e o resultado de cada critério; o resgate não reavalia o público. Na auditoria da edição, a lista aparece só como quantidade e quantos CPFs entraram e saíram (`customerChanges`). Quem nasceu em 29/02 completa a idade em 28/02 nos anos não bissextos. Smoke: `python -I scripts/smoke/publico.py http://localhost:5091`. Contrato completo para o PDV, com exemplo: `docs/integracao-satelite-publico-elegivel.md`. A consulta de vouchers do cliente é `POST /api/v1/satellite/customers/vouchers/search`, com o CPF no corpo (spec `GH-066`, D-9); a `GET .../customers/{cpf}/vouchers` saiu na spec `GH-097`.
 
 ### Verificação de aplicáveis e resgate (EP-05, US-07.1 e US-07.3)
 
 Com o cliente identificado e o carrinho fechado, o satélite pergunta quais vouchers servem nesta compra, mostra ao cliente e resgata o escolhido. Rotas com o escopo `vouchers:redeem` (`GET /campaigns` com `campaigns:read`); a rede é a da aplicação do token. Spec `docs/specs/completed/GH-049-resgate-de-vouchers.md`.
 
 1. `POST /api/v1/satellite/vouchers/check` com a mesma compra da concessão (`transactionId`, `customer.document`, `establishmentId`, `channel`, `totalAmount`, `items[]`). Resposta `200`: `applicable[]` (voucher, `discountAmount` previsto, `recommended` no de maior desconto) e `notApplicable[]` com `reason` (`NotConfirmed`, `SamePurchaseNotAllowed`, `Expired`, `NoUsesLeft`, `Cancelled`, `CampaignCancelled`, `OutOfScope`, `AmountBelowMinimum`, `AmountAboveMaximum`, `TargetNotInPurchase`, `TransactionAlreadyRedeemed`, `AlreadyRedeemedInThisPurchase`) e `detail`. Não grava nada. Um voucher provisório da própria compra entra como aplicável se a campanha permite uso na mesma compra.
-2. `POST /api/v1/satellite/redemptions` com `voucherId` mais a compra: consome uma utilização (`Available` com `remainingUses` menor, ou `Redeemed` ao chegar ao limite), grava `redemptions`, o evento `Redeemed` e a auditoria. Um voucher por compra: a mesma `transactionId` com o mesmo voucher devolve o resgate original; com outro voucher, `422 REDEMPTION_TRANSACTION_ALREADY_REDEEMED`. Recusas: `422 REDEMPTION_<motivo>` (ex.: `REDEMPTION_EXPIRED`, `REDEMPTION_NO_USES_LEFT`, `REDEMPTION_OUT_OF_SCOPE`); loja e canal, `REDEMPTION_ESTABLISHMENT_NOT_FOUND`, `REDEMPTION_ESTABLISHMENT_INACTIVE` e `REDEMPTION_CHANNEL_NOT_ENABLED`; voucher de outro CPF ou de outra rede, `404`. Um provisório resgatado na própria compra fica `Provisional` até a confirmação da concessão (que o leva a `Available` ou `Redeemed`); desfazer a concessão ou a reserva expirar estorna o resgate.
+2. `POST /api/v1/satellite/redemptions` com `voucherId` mais a compra: consome uma utilização (`Available` com `remainingUses` menor, ou `Redeemed` ao chegar ao limite), grava `redemptions`, o evento `Redeemed` e a auditoria. Um voucher por compra: a mesma `transactionId` com o mesmo voucher e a mesma compra devolve o resgate original; com outro voucher, `422 REDEMPTION_TRANSACTION_ALREADY_REDEEMED`; com outra compra, `422 TRANSACTION_PAYLOAD_MISMATCH`. Recusas: `422 REDEMPTION_<motivo>` (ex.: `REDEMPTION_EXPIRED`, `REDEMPTION_NO_USES_LEFT`, `REDEMPTION_OUT_OF_SCOPE`); loja e canal, `REDEMPTION_ESTABLISHMENT_NOT_FOUND`, `REDEMPTION_ESTABLISHMENT_INACTIVE` e `REDEMPTION_CHANNEL_NOT_ENABLED`; voucher de outro CPF ou de outra rede, `404`. Um provisório resgatado na própria compra fica `Provisional` até a confirmação da concessão (que o leva a `Available` ou `Redeemed`); desfazer a concessão ou a reserva expirar estorna o resgate.
 3. `POST /api/v1/satellite/redemptions/{id}/reverse` estorna (a utilização volta ao voucher; `Redeemed` vira `Available`), idempotente; `GET /api/v1/satellite/redemptions/{id}` consulta.
 4. `GET /api/v1/satellite/campaigns?establishmentId=&channel=` lista as campanhas efetivamente ativas da rede (sem saldo), filtradas pela loja (`404` se não existir na rede) e pelo canal.
 
@@ -208,14 +210,23 @@ A troca é apenas configuracional. Copie `.env.example` para `.env` na raiz do r
 
 ```dotenv
 Database__Provider=Postgres
-Database__ConnectionString="Host=localhost;Port=5432;Database=vouchercampaigns;Username=postgres;Password=postgres"
+Database__ConnectionString="Host=localhost;Port=5433;Database=vouchercampaigns;Username=postgres;Password=postgres"
 ```
 
-Ordem de precedência: variáveis de ambiente reais > `.env` > `appsettings.json`. Valores aceitos em `Database__Provider`: `Sqlite` e `Postgres`; uma configuração inválida impede a inicialização.
+Ordem de precedência: variáveis de ambiente reais > `.env` > `appsettings.Development.json` > `appsettings.json`. Valores aceitos em `Database__Provider`: `Sqlite` e `Postgres`; uma configuração inválida impede a inicialização.
+
+### Fora de Development (homologação e produção)
+
+Spec `docs/specs/completed/GH-071-superficie-http-e-deploy.md`.
+
+- **Banco obrigatório:** o SQLite padrão existe só no `appsettings.Development.json`. Sem `Database__Provider` e `Database__ConnectionString`, a API não sobe.
+- **Migração é um passo do deploy:** a API não aplica migrações na subida. Antes de subir a versão nova, rode `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run --rm --env-file <arquivo> <imagem> --migrate`), com as mesmas variáveis da API. Ele aplica as migrações, faz a carga inicial de `users` quando a tabela está vazia e encerra.
+- **Imagem:** `docker build -t vouchercampaigns-api .` gera a imagem, que roda na porta `8080` com um usuário sem privilégio. O `.dockerignore` deixa `.env`, bancos SQLite, testes e docs fora do contexto do build.
+- O `.env` não é lido fora de `Development`; use variáveis de ambiente.
 
 ### PostgreSQL local com Docker
 
-O `docker-compose.yml` da raiz sobe um PostgreSQL 17 com o banco `vouchercampaigns` (usuário e senha `postgres`), na porta 5432:
+O `docker-compose.yml` da raiz sobe um PostgreSQL 17 com o banco `vouchercampaigns` (usuário e senha `postgres`), na porta **5433**, só em `127.0.0.1` (não fica exposto na rede nem disputa a porta com um PostgreSQL instalado). Quem já tinha o contêiner na 5432 precisa recriá-lo com `docker compose up -d`:
 
 ```bash
 docker compose up -d       # sobe o banco
@@ -228,7 +239,7 @@ Depois, use as linhas de PostgreSQL do `.env.example` no seu `.env` e rode a API
 Para rodar os testes de integração nesse PostgreSQL em vez do SQLite (cada teste cria e apaga um banco `vc_tests_*`):
 
 ```bash
-TEST_POSTGRES_CONNECTION="Host=localhost;Port=5432;Username=postgres;Password=postgres" dotnet test
+TEST_POSTGRES_CONNECTION="Host=localhost;Port=5433;Username=postgres;Password=postgres" dotnet test
 ```
 
 **Supabase:** como ele é um PostgreSQL gerenciado, basta trocar a `Database__ConnectionString` pela do painel do projeto (conexão direta ou *Session pooler*, com `SSL Mode=Require`). As mesmas migrações são usadas.
@@ -257,7 +268,7 @@ O DDL do EF Core é específico de cada banco, por isso toda migração é gerad
 sh scripts/add-migration.sh NomeDaMigracao
 ```
 
-Faça o commit dos arquivos gerados nos dois projetos `Infrastructure.Migrations.*`. Elas são aplicadas automaticamente no próximo start da API.
+Faça o commit dos arquivos gerados nos dois projetos `Infrastructure.Migrations.*`. Em `Development` elas são aplicadas no próximo start da API; nos outros ambientes, pelo `--migrate` do deploy.
 
 ---
 

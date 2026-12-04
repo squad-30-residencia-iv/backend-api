@@ -1,13 +1,17 @@
+using VoucherCampaigns.Application.Common;
+
 namespace VoucherCampaigns.Application.Audit;
 
 public interface IAuditQueryService
 {
-    Task<IReadOnlyList<AuditEntryListItemResponse>> ListAsync(
+    Task<PagedResult<AuditEntryListItemResponse>> ListAsync(
         Guid? networkId,
         string? eventType,
         Guid? campaignId,
         DateTime? from,
         DateTime? to,
+        int? page,
+        int? pageSize,
         CancellationToken cancellationToken);
 
     Task<AuditEntryDetailResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken);
@@ -15,12 +19,13 @@ public interface IAuditQueryService
 
 public interface IAuditQueryRepository
 {
-    Task<IReadOnlyList<AuditEntryListRow>> ListAsync(
+    Task<PagedResult<AuditEntryListRow>> ListAsync(
         Guid networkId,
         string? eventType,
         Guid? campaignId,
         DateTime? fromUtc,
         DateTime? toUtcExclusive,
+        PageRequest? paging,
         CancellationToken cancellationToken);
 
     Task<AuditEntryListRow?> FindByIdAsync(Guid id, CancellationToken cancellationToken);

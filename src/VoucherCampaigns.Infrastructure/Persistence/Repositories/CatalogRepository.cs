@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Application.Ports;
 using VoucherCampaigns.Domain.Catalog;
 
@@ -20,11 +21,10 @@ public class CatalogRepository(AppDbContext context) : ICatalogRepository, IProd
         await ConstraintSave.SaveAsync(context, CatalogErrors.ProductCodeTakenCode, CatalogErrors.ProductCodeTakenMessage, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Category>> GetAllCategoriesAsync(bool? activeOnly, CancellationToken cancellationToken)
-    {
-        var query = ApplyActive(context.Categories.AsNoTracking(), activeOnly);
-        return await query.OrderBy(category => category.Name).ToListAsync(cancellationToken);
-    }
+    public Task<PagedResult<Category>> GetAllCategoriesAsync(bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken) =>
+        ApplyActive(context.Categories.AsNoTracking(), activeOnly)
+            .OrderBy(category => category.Name).ThenBy(category => category.Id)
+            .ToPagedAsync(paging, cancellationToken);
 
     public Task<Category?> GetCategoryByIdAsync(Guid id, CancellationToken cancellationToken) =>
         context.Categories.AsNoTracking().FirstOrDefaultAsync(category => category.Id == id, cancellationToken);
@@ -66,7 +66,7 @@ public class CatalogRepository(AppDbContext context) : ICatalogRepository, IProd
         context.Categories.AnyAsync(
             category => category.Name == name && (excludeId == null || category.Id != excludeId), cancellationToken);
 
-    public async Task<IReadOnlyList<Product>> GetProductsAsync(Guid? categoryId, bool? activeOnly, CancellationToken cancellationToken)
+    public Task<PagedResult<Product>> GetProductsAsync(Guid? categoryId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken)
     {
         var query = ApplyActive(context.Products.AsNoTracking(), activeOnly);
 
@@ -75,7 +75,7 @@ public class CatalogRepository(AppDbContext context) : ICatalogRepository, IProd
             query = query.Where(product => product.CategoryId == categoryId);
         }
 
-        return await query.OrderBy(product => product.Name).ToListAsync(cancellationToken);
+        return query.OrderBy(product => product.Name).ThenBy(product => product.Id).ToPagedAsync(paging, cancellationToken);
     }
 
     public Task<Product?> GetProductByIdAsync(Guid id, CancellationToken cancellationToken) =>
@@ -95,16 +95,13 @@ public class CatalogRepository(AppDbContext context) : ICatalogRepository, IProd
 
     public async Task<IReadOnlyList<Product>> GetProductsByCodesAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken)
     {
-        // O código é gravado como informado; a comparação sem diferenciar maiúsculas fica em memória,
-        // porque ToUpper no SQL impediria o índice e varia entre os bancos.
-        var wanted = codes.Select(code => code.ToUpperInvariant()).ToHashSet();
-        var upper = wanted.ToList();
+        // Sem diferenciar maiúsculas pela coluna normalizada e indexada (spec GH-071, PERF-04): UPPER(code) no SQL
+        // impedia o índice e varria a tabela em toda concessão, verificação e resgate.
+        var wanted = codes.Select(Product.Normalize).Distinct().ToList();
 
-        return (await context.Products.AsNoTracking()
-                .Where(product => upper.Contains(product.Code.ToUpper()))
-                .ToListAsync(cancellationToken))
-            .Where(product => wanted.Contains(product.Code.ToUpperInvariant()))
-            .ToList();
+        return await context.Products.AsNoTracking()
+            .Where(product => wanted.Contains(product.NormalizedCode))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<Product> CreateProductAsync(Product product, CancellationToken cancellationToken)

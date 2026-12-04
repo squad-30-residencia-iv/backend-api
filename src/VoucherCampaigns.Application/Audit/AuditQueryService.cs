@@ -11,14 +11,17 @@ public class AuditQueryService(
     INetworkRepository networks,
     ICurrentUser currentUser) : IAuditQueryService
 {
-    public async Task<IReadOnlyList<AuditEntryListItemResponse>> ListAsync(
+    public async Task<PagedResult<AuditEntryListItemResponse>> ListAsync(
         Guid? networkId,
         string? eventType,
         Guid? campaignId,
         DateTime? from,
         DateTime? to,
+        int? page,
+        int? pageSize,
         CancellationToken cancellationToken)
     {
+        var paging = PageRequest.Parse(page, pageSize);
         var scopedNetworkId = InputValues.RequiredId(networkId, "NetworkId", AuditQueryContract.NetworkRequired);
         NetworkScope.Ensure(currentUser, scopedNetworkId);
 
@@ -37,9 +40,10 @@ public class AuditQueryService(
             campaignId,
             fromUtc,
             toUtcExclusive,
+            paging,
             cancellationToken);
 
-        return rows.Select(row => MapListItem(row, timeZone)).ToList();
+        return rows.Map(row => MapListItem(row, timeZone));
     }
 
     public async Task<AuditEntryDetailResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken)
@@ -52,7 +56,7 @@ public class AuditQueryService(
             throw new ResourceNotFoundException(AuditQueryContract.EntryNotFound);
         }
 
-        NetworkScope.Ensure(currentUser, row.NetworkId.Value);
+        NetworkScope.EnsureVisible(currentUser, row.NetworkId.Value, () => new ResourceNotFoundException(AuditQueryContract.EntryNotFound));
 
         var timeZone = NetworkTime.Resolve(row.NetworkTimeZone ?? "America/Sao_Paulo");
 

@@ -8,7 +8,7 @@ namespace VoucherCampaigns.Application.Catalog;
 
 public interface IProductService
 {
-    Task<IReadOnlyList<ProductResponse>> GetAllAsync(Guid? categoryId, bool? activeOnly, CancellationToken cancellationToken = default);
+    Task<PagedResult<ProductResponse>> GetAllAsync(Guid? categoryId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default);
 
     Task<ProductResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
@@ -23,15 +23,17 @@ public interface IProductService
 
 public class ProductService(ICatalogRepository repository, IProductImportStore importStore, TimeProvider timeProvider) : IProductService
 {
-    public async Task<IReadOnlyList<ProductResponse>> GetAllAsync(Guid? categoryId, bool? activeOnly, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<ProductResponse>> GetAllAsync(
+        Guid? categoryId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken = default)
     {
         if (categoryId == Guid.Empty)
         {
             throw new RequestValidationException(nameof(CreateProductRequest.CategoryId), CatalogContract.ProductCategoryRequired);
         }
 
-        var items = await repository.GetProductsAsync(categoryId, activeOnly, cancellationToken);
-        return items.Select(Map).ToList();
+        var paging = PageRequest.Parse(page, pageSize);
+        var items = await repository.GetProductsAsync(categoryId, activeOnly, paging, cancellationToken);
+        return items.Map(Map);
     }
 
     public async Task<ProductResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)

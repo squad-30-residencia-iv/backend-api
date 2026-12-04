@@ -1,0 +1,29 @@
+# Contexto do build da imagem (spec GH-071, superfície HTTP e deploy; SEC-17).
+# O Dockerfile só copia os projetos de src/; esta lista mantém fora do contexto o que não deve
+# nem chegar ao daemon: segredos locais, bancos SQLite, saídas de build e o que não vai para a imagem.
+
+.git
+.github
+.claude
+.cursor
+.cursorrules
+.vs
+.vscode
+.idea
+
+**/.env
+**/.env.*
+
+**/bin/
+**/obj/
+**/*.user
+**/*.db
+**/*.db-shm
+**/*.db-wal
+
+tests/
+docs/
+scripts/
+Dockerfile
+docker-compose.yml
+*.md

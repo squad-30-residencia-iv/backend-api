@@ -16,8 +16,12 @@ public class CategoriesController(ICategoryService categoryService) : Controller
     [ProducesResponseType<IReadOnlyList<CategoryResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<IReadOnlyList<CategoryResponse>>> GetAll([FromQuery] bool? activeOnly, CancellationToken cancellationToken) =>
-        Ok(await categoryService.GetAllAsync(activeOnly, cancellationToken));
+    public async Task<ActionResult<IReadOnlyList<CategoryResponse>>> GetAll(
+        [FromQuery] bool? activeOnly,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken) =>
+        this.OkPage(await categoryService.GetAllAsync(activeOnly, page, pageSize, cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<CategoryResponse>(StatusCodes.Status200OK)]
