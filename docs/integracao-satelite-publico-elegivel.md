@@ -58,7 +58,7 @@ POST /api/v1/satellite/concessions
 
 ## 4. Consultar os vouchers do cliente
 
-Use `POST /api/v1/satellite/customers/vouchers/search` com `{ "document": "...", "status": "Available" }` no corpo. A rota antiga `GET /satellite/customers/{cpf}/vouchers` continua funcionando, mas está obsoleta (cabeçalho `Deprecation`), porque deixa o CPF em logs de acesso.
+Use `POST /api/v1/satellite/customers/vouchers/search` com `{ "document": "...", "status": "Available" }` no corpo. A rota antiga `GET /satellite/customers/{cpf}/vouchers` foi retirada (spec GH-097), porque deixava o CPF em logs de acesso.
 
 ## Pontos a confirmar com o PDV
 

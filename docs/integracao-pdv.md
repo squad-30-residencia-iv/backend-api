@@ -414,9 +414,11 @@ POST /api/v1/satellite/customers/vouchers/search
 { "document": "123.456.789-09", "status": "Available" }
 ```
 
-A resposta é a lista de vouchers do cliente na rede, no mesmo formato de `voucher` da concessão. `status` é opcional: `Provisional`, `Available`, `Redeemed`, `Expired` ou `Cancelled`.
+A resposta é a lista de vouchers do cliente na rede, do mais novo ao mais antigo, no mesmo formato de `voucher` da concessão. `status` é opcional: `Provisional`, `Available`, `Redeemed`, `Expired` ou `Cancelled`. Sem `status`, vêm todos menos os descartados.
 
-A rota antiga `GET /api/v1/satellite/customers/{cpf}/vouchers` ainda responde, mas está obsoleta: deixa o CPF em logs de acesso. Ela devolve os cabeçalhos `Deprecation: true` e `Link` com a rota nova, e `Sunset` quando a data de retirada for combinada.
+A lista pode ser paginada com `page` (a partir de 1) e `pageSize` (1 a 100) no mesmo corpo, por exemplo `{ "document": "...", "page": 1, "pageSize": 20 }`. Sem os dois, vêm todos. O total vem no cabeçalho `X-Total-Count`, com ou sem página.
+
+A rota antiga `GET /api/v1/satellite/customers/{cpf}/vouchers` **foi retirada** e responde `404`: ela deixava o CPF em logs de acesso.
 
 ### 7.3 Concessão e resgate pelo id
 
@@ -433,10 +435,10 @@ As chamadas que gravam são idempotentes. Se a resposta não chegou (timeout, qu
 
 | Chamada | O que acontece ao repetir |
 |---|---|
-| `POST /concessions` | A mesma `transactionId` devolve a concessão original, sem emitir outro voucher. Mesmo que o corpo mude, vale a primeira: por isso a `transactionId` precisa ser nova a cada venda. |
+| `POST /concessions` | A mesma `transactionId` com a mesma compra devolve a concessão original, sem emitir outro voucher. Com outra compra (outro CPF, loja, canal, total, itens ou `customerPurchaseCount`), a resposta é `422 TRANSACTION_PAYLOAD_MISMATCH`: a `transactionId` precisa ser nova a cada venda. A ordem dos itens e os atributos do público (`birthDate`, `state`, `history` etc.) não contam. |
 | `POST /concessions/{id}/confirm` e `/cancel` | Devolvem o mesmo resultado. |
 | `POST /vouchers/check` | Não grava nada. |
-| `POST /redemptions` | A mesma `transactionId` com o mesmo voucher devolve o resgate original, sem consumir outra utilização. |
+| `POST /redemptions` | A mesma `transactionId` com o mesmo voucher e a mesma compra devolve o resgate original, sem consumir outra utilização. Com outro voucher, `422 REDEMPTION_TRANSACTION_ALREADY_REDEEMED`; com outra compra, `422 TRANSACTION_PAYLOAD_MISMATCH`. |
 | `POST /redemptions/{id}/reverse` | Devolve o mesmo estorno. |
 
 Sugestão: até 3 tentativas com espera crescente (1 s, 2 s, 4 s) para `5xx` e falhas de rede. Não repita `400`, `403`, `404` e `422`: a resposta será a mesma.
@@ -481,5 +483,4 @@ O repositório tem um roteiro automático que percorre esse fluxo: `python scrip
 - **Endereço de homologação e de produção:** ainda não definidos.
 - **Loja pelo código:** hoje o PDV manda o id (Guid) da loja. Buscar a loja pelo código interno do PDV ainda não existe (issue #57).
 - **CPF:** a plataforma confere só os 11 dígitos, não o dígito verificador (issue #57). O PDV deve validar o CPF antes de chamar.
-- **Rota antiga de consulta:** a data de retirada da `GET /customers/{cpf}/vouchers` ainda vai ser combinada.
 - **Público restrito:** os pontos do guia do público elegível (histórico somado por janela, código IBGE do município).

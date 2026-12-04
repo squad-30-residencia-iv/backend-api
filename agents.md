@@ -215,6 +215,12 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 - **Rede informada por quem chama** (`networkId` no filtro ou no corpo, `/networks/{id}`): `NetworkScope.Ensure` e o `[ValidateTenantScope]`, com `403 SCOPE_FORBIDDEN` (US-02.5).
 - Serviços novos da Application são registrados em `Application/DependencyInjection.cs` (`AddApplication()`); configuração nova é conferida em `StartupConfiguration.ValidateConfiguration`, que roda antes do `--migrate`.
 
+### [Skill] Motor e contrato (spec GH-097)
+
+- **Listagem nova:** paginação opcional desde o início. O repositório recebe `PageRequest?`, ordena com o id no desempate e termina em `ToPagedAsync` (`QueryPaging`); o controller devolve `this.OkPage(result)`, que escreve o `X-Total-Count`.
+- **Escrita da campanha:** carregue por `RequireExistingAsync`/`RequireForUpdateAsync` (conferem o `If-Match`) e grave por `SaveGuardedAsync` (sobe a `version`). Uma escrita que fuja desses dois não conta versão nem recusa a edição antiga.
+- **Idempotência por `transactionId`:** toda devolução da transação repetida passa por `PurchaseFingerprint.EnsureSame`. Campo novo que muda a compra entra no texto canônico de `PurchaseFingerprint`; atributo do público não entra.
+
 ### [Skill] Dependências entre Camadas
 
 - `Domain` não referencia nada; `Application` → `Domain`; `Infrastructure` → `Application`; `Api` compõe tudo.
