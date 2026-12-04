@@ -99,7 +99,7 @@ public class RegionService(IOrganizationRepository repository, ICurrentUser curr
         var region = await repository.GetRegionByIdAsync(id, cancellationToken)
             ?? throw new ResourceNotFoundException(OrganizationContract.RegionNotFound);
 
-        NetworkScope.Ensure(currentUser, region.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, region.NetworkId, () => new ResourceNotFoundException(OrganizationContract.RegionNotFound));
         return region;
     }
 

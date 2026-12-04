@@ -30,6 +30,16 @@ public class SatelliteTokenRateLimitEndpointTests(ApiFactory factory) : IClassFi
 
         var problem = await TestAuth.ReadProblemAsync(blockedResponse);
         Assert.Equal("SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED", problem.GetProperty("code").GetString());
+
+        // O bloqueio diz quanto esperar, como o limite por IP (spec GH-095, QUA-05).
+        var retryAfter = blockedResponse.Headers.RetryAfter?.Delta;
+        Assert.NotNull(retryAfter);
+        Assert.InRange(retryAfter!.Value.TotalSeconds, 1, 60);
+
+        // Passado o bloqueio, o pedido volta a ser avaliado (aqui, o segredo continua errado).
+        factory.Clock.UtcNow = factory.Clock.GetUtcNow().Add(retryAfter.Value).AddSeconds(1);
+        var afterLockout = await client.PostAsJsonAsync(TokenRoute, new SatelliteTokenRequest(clientId, wrongSecret));
+        Assert.Equal(HttpStatusCode.Unauthorized, afterLockout.StatusCode);
     }
 
     [Fact]

@@ -13,10 +13,10 @@ public class SatelliteTokenRateLimiterTests
     }
 
     [Fact]
-    public void IsLockedOut_Initially_ReturnsFalse()
+    public void LockoutRemaining_Initially_ReturnsNull()
     {
-        Assert.False(_limiter.IsLockedOut("client-1"));
-        Assert.False(_limiter.IsLockedOut(string.Empty));
+        Assert.Null(_limiter.LockoutRemaining("client-1"));
+        Assert.Null(_limiter.LockoutRemaining(string.Empty));
     }
 
     [Fact]
@@ -27,7 +27,7 @@ public class SatelliteTokenRateLimiterTests
         for (var i = 0; i < SatelliteTokenRateLimiter.MaxFailedAttempts - 1; i++)
         {
             _limiter.RecordFailure(clientId);
-            Assert.False(_limiter.IsLockedOut(clientId));
+            Assert.Null(_limiter.LockoutRemaining(clientId));
         }
     }
 
@@ -41,7 +41,25 @@ public class SatelliteTokenRateLimiterTests
             _limiter.RecordFailure(clientId);
         }
 
-        Assert.True(_limiter.IsLockedOut(clientId));
+        Assert.NotNull(_limiter.LockoutRemaining(clientId));
+    }
+
+    [Fact]
+    public void LockoutRemaining_CountsDownFromTheLockoutWindow()
+    {
+        // O controller manda este tempo no Retry-After (spec GH-095, QUA-05).
+        const string clientId = "client-countdown";
+
+        for (var i = 0; i < SatelliteTokenRateLimiter.MaxFailedAttempts; i++)
+        {
+            _limiter.RecordFailure(clientId);
+        }
+
+        Assert.Equal(SatelliteTokenRateLimiter.LockoutWindow, _limiter.LockoutRemaining(clientId));
+
+        _timeProvider.UtcNow = _timeProvider.UtcNow.AddSeconds(20);
+
+        Assert.Equal(SatelliteTokenRateLimiter.LockoutWindow - TimeSpan.FromSeconds(20), _limiter.LockoutRemaining(clientId));
     }
 
     [Fact]
@@ -54,15 +72,15 @@ public class SatelliteTokenRateLimiterTests
             _limiter.RecordFailure(clientId);
         }
 
-        Assert.True(_limiter.IsLockedOut(clientId));
+        Assert.NotNull(_limiter.LockoutRemaining(clientId));
 
         _limiter.Reset(clientId);
 
-        Assert.False(_limiter.IsLockedOut(clientId));
+        Assert.Null(_limiter.LockoutRemaining(clientId));
     }
 
     [Fact]
-    public void IsLockedOut_AfterLockoutWindowExpires_ReturnsFalse()
+    public void LockoutRemaining_AfterLockoutWindowExpires_ReturnsNull()
     {
         const string clientId = "client-demo";
 
@@ -71,12 +89,12 @@ public class SatelliteTokenRateLimiterTests
             _limiter.RecordFailure(clientId);
         }
 
-        Assert.True(_limiter.IsLockedOut(clientId));
+        Assert.NotNull(_limiter.LockoutRemaining(clientId));
 
         // Avança o tempo além da janela de bloqueio
         _timeProvider.UtcNow = _timeProvider.UtcNow.Add(SatelliteTokenRateLimiter.LockoutWindow.Add(TimeSpan.FromSeconds(1)));
 
-        Assert.False(_limiter.IsLockedOut(clientId));
+        Assert.Null(_limiter.LockoutRemaining(clientId));
     }
 
     [Fact]
@@ -88,8 +106,8 @@ public class SatelliteTokenRateLimiterTests
             _limiter.RecordFailure("pdv-loja", "203.0.113.9");
         }
 
-        Assert.True(_limiter.IsLockedOut("pdv-loja", "203.0.113.9"));
-        Assert.False(_limiter.IsLockedOut("pdv-loja", "10.0.0.5"));
+        Assert.NotNull(_limiter.LockoutRemaining("pdv-loja", "203.0.113.9"));
+        Assert.Null(_limiter.LockoutRemaining("pdv-loja", "10.0.0.5"));
     }
 
     [Fact]

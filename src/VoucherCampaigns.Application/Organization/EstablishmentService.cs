@@ -34,7 +34,7 @@ public class EstablishmentService(
 
         var region = await repository.GetRegionByIdAsync(scopedRegionId, cancellationToken)
             ?? throw new ResourceNotFoundException(OrganizationContract.RegionNotFound);
-        NetworkScope.Ensure(currentUser, region.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, region.NetworkId, () => new ResourceNotFoundException(OrganizationContract.RegionNotFound));
 
         var items = await repository.GetEstablishmentsAsync(scopedRegionId, activeOnly, cancellationToken);
         return items.Select(Map).ToList();
@@ -57,7 +57,9 @@ public class EstablishmentService(
         var region = await repository.GetRegionByIdAsync(regionId, cancellationToken)
             ?? throw new BusinessRuleException(
                 OrganizationErrors.EstablishmentRegionNotFoundCode, OrganizationErrors.EstablishmentRegionNotFoundMessage);
-        NetworkScope.Ensure(currentUser, region.NetworkId);
+        NetworkScope.EnsureVisible(
+            currentUser, region.NetworkId,
+            () => new BusinessRuleException(OrganizationErrors.EstablishmentRegionNotFoundCode, OrganizationErrors.EstablishmentRegionNotFoundMessage));
         RequireActive(region);
 
         if (await repository.ExistsEstablishmentByCodeInRegionAsync(regionId, code, null, cancellationToken))
@@ -119,7 +121,9 @@ public class EstablishmentService(
         var region = await repository.GetRegionByIdAsync(regionId, cancellationToken)
             ?? throw new BusinessRuleException(
                 OrganizationErrors.EstablishmentRegionNotFoundCode, OrganizationErrors.EstablishmentRegionNotFoundMessage);
-        NetworkScope.Ensure(currentUser, region.NetworkId);
+        NetworkScope.EnsureVisible(
+            currentUser, region.NetworkId,
+            () => new BusinessRuleException(OrganizationErrors.EstablishmentRegionNotFoundCode, OrganizationErrors.EstablishmentRegionNotFoundMessage));
         RequireActive(region);
 
         var taken = await importStore.GetExistingCodesAsync(regionId, seen, cancellationToken);
@@ -196,7 +200,8 @@ public class EstablishmentService(
         var region = await repository.GetRegionByIdAsync(establishment.RegionId, cancellationToken)
             ?? throw new ResourceNotFoundException(OrganizationContract.RegionNotFound);
 
-        NetworkScope.Ensure(currentUser, region.NetworkId);
+        // Loja de outra rede responde como inexistente (spec GH-095, SEC-14).
+        NetworkScope.EnsureVisible(currentUser, region.NetworkId, () => new ResourceNotFoundException(OrganizationContract.EstablishmentNotFound));
         return establishment;
     }
 

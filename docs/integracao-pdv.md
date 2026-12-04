@@ -92,7 +92,7 @@ Todas as outras chamadas levam o cabeçalho `Authorization: Bearer <accessToken>
 - **Conferir a credencial:** `GET /api/v1/satellite/me` devolve a aplicação, a rede e os escopos do token.
 - **Limites do `POST /token`:**
   - até 20 pedidos por minuto por IP; acima disso, `429 SATELLITE_TOKEN_RATE_LIMITED` com o cabeçalho `Retry-After`;
-  - 5 segredos errados em 1 minuto bloqueiam aquele `clientId` naquele IP por 1 minuto, com `429 SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED`.
+  - 5 segredos errados em 1 minuto bloqueiam aquele `clientId` naquele IP por 1 minuto, com `429 SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED` e o cabeçalho `Retry-After` (segundos que faltam do bloqueio).
 - O token de usuário do portal não abre rota de satélite, e o token da aplicação não abre rota do portal.
 
 ---

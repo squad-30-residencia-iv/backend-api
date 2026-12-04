@@ -52,7 +52,7 @@ public class AuditQueryService(
             throw new ResourceNotFoundException(AuditQueryContract.EntryNotFound);
         }
 
-        NetworkScope.Ensure(currentUser, row.NetworkId.Value);
+        NetworkScope.EnsureVisible(currentUser, row.NetworkId.Value, () => new ResourceNotFoundException(AuditQueryContract.EntryNotFound));
 
         var timeZone = NetworkTime.Resolve(row.NetworkTimeZone ?? "America/Sao_Paulo");
 

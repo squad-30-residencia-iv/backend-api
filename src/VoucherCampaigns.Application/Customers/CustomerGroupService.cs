@@ -111,7 +111,7 @@ public class CustomerGroupService(
     {
         var documents = ParseDocuments(request.Documents);
         var group = await groups.FindWithMembersAsync(id, cancellationToken) ?? throw new ResourceNotFoundException(CustomerGroupErrors.NotFoundMessage);
-        NetworkScope.Ensure(currentUser, group.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, group.NetworkId, () => new ResourceNotFoundException(CustomerGroupErrors.NotFoundMessage));
 
         var before = group.Members.Select(member => member.Document).ToHashSet(StringComparer.Ordinal);
         var after = documents.ToHashSet(StringComparer.Ordinal);
@@ -200,9 +200,10 @@ public class CustomerGroupService(
                 throw new BusinessRuleException(CustomerGroupErrors.NotFoundCode, CustomerGroupErrors.NotFoundMessage);
             }
 
+            // Grupo de outra rede responde como inexistente (spec GH-095, SEC-14).
             if (group.NetworkId != networkId)
             {
-                throw new ScopeForbiddenException();
+                throw new BusinessRuleException(CustomerGroupErrors.NotFoundCode, CustomerGroupErrors.NotFoundMessage);
             }
 
             if (!group.IsActive)
@@ -215,7 +216,7 @@ public class CustomerGroupService(
     private async Task<CustomerGroup> RequireAsync(Guid id, CancellationToken cancellationToken)
     {
         var group = await groups.FindAsync(id, cancellationToken) ?? throw new ResourceNotFoundException(CustomerGroupErrors.NotFoundMessage);
-        NetworkScope.Ensure(currentUser, group.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, group.NetworkId, () => new ResourceNotFoundException(CustomerGroupErrors.NotFoundMessage));
         return group;
     }
 

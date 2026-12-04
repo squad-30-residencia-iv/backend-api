@@ -232,15 +232,14 @@ public class CampaignVoucherRulesEndpointTests : IClassFixture<ApiFactory>
     [Theory]
     [InlineData("voucher-validity")]
     [InlineData("usage-restrictions")]
-    public async Task Put_CampaignFromAnotherNetwork_ReturnsForbidden(string resource)
+    public async Task Put_CampaignFromAnotherNetwork_ReturnsNotFound(string resource)
     {
         var otherNetwork = await AddNetworkAsync();
         var foreign = await CreateCampaignAsync(Client(networkId: otherNetwork), otherNetwork);
 
         var response = await Client().PutAsync($"{Route}/{foreign}/{resource}", Json(ValidBody(resource)));
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("SCOPE_FORBIDDEN", (await TestAuth.ReadProblemAsync(response)).GetProperty("code").GetString());
+        await TestAuth.AssertHiddenAsync(response, CampaignContract.CampaignNotFound);
     }
 
     [Theory]

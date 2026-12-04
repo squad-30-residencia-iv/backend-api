@@ -6,7 +6,8 @@ namespace VoucherCampaigns.Application.Authentication;
 /// </summary>
 public interface ISatelliteTokenRateLimiter
 {
-    bool IsLockedOut(string clientId, string? origin = null);
+    /// <summary>Quanto falta do bloqueio; <c>null</c> sem bloqueio (spec GH-095, QUA-05: vai no <c>Retry-After</c>).</summary>
+    TimeSpan? LockoutRemaining(string clientId, string? origin = null);
     void RecordFailure(string clientId, string? origin = null);
     void Reset(string clientId, string? origin = null);
 }

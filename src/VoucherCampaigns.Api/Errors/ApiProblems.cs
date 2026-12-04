@@ -17,6 +17,12 @@ public static class ErrorCodes
     public const string ForbiddenScope = "AUTH_FORBIDDEN_SCOPE";
     public const string LoginRateLimited = "AUTH_LOGIN_RATE_LIMITED";
     public const string SatelliteTokenRateLimited = "SATELLITE_TOKEN_RATE_LIMITED";
+
+    /// <summary>
+    /// Bloqueio por <c>clientId</c> + IP depois de segredos errados (spec GH-071, D-2). Diferente do
+    /// <see cref="SatelliteTokenRateLimited"/>, que é o limite de pedidos por IP (spec GH-095, QUA-05).
+    /// </summary>
+    public const string SatelliteTokenLockedOut = "SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED";
 }
 
 public static class ApiProblems
@@ -32,6 +38,8 @@ public static class ApiProblems
     public const string ForbiddenScopeDetail = "A aplicação não tem permissão para esta operação.";
     public const string LoginRateLimitedDetail = "Muitas tentativas de login. Aguarde alguns instantes e tente de novo.";
     public const string SatelliteTokenRateLimitedDetail = "Muitos pedidos de token desta origem. Aguarde alguns instantes e tente de novo.";
+    public const string SatelliteTokenLockedOutDetail =
+        "Limite de tentativas excedido para este clientId. Aguarde alguns instantes antes de tentar novamente.";
 
     public static ProblemDetails Create(HttpContext httpContext, int statusCode, string code, string detail)
     {

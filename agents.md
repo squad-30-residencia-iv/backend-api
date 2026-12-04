@@ -209,6 +209,12 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 - **Concessão:** `GetApprovedCampaignsAsync(networkId, utcNow)` só traz agendada, ativa ou pausada dentro da vigência; o resto não chega ao avaliador (`NoCampaignMatched`).
 - **Trilha:** seção que pode crescer com a lista precisa de resumo próprio (alvos, alvos de resgate, escopo, público), com o que entrou e saiu no depois, senão dois resumos iguais escondem a troca. `AppendAudit` grava `truncated` se ainda passar de `AuditJson.MaxPayloadLength`.
 
+### [Skill] Rede do recurso × rede informada (spec GH-095)
+
+- **Recurso carregado pelo id** (rota ou id no corpo): `NetworkScope.EnsureVisible(currentUser, recurso.NetworkId, () => <exceção de "não encontrado" do recurso>)`. Outra rede responde igual ao inexistente (`404`, ou o `422` do campo), para não revelar que o id existe (SEC-14).
+- **Rede informada por quem chama** (`networkId` no filtro ou no corpo, `/networks/{id}`): `NetworkScope.Ensure` e o `[ValidateTenantScope]`, com `403 SCOPE_FORBIDDEN` (US-02.5).
+- Serviços novos da Application são registrados em `Application/DependencyInjection.cs` (`AddApplication()`); configuração nova é conferida em `StartupConfiguration.ValidateConfiguration`, que roda antes do `--migrate`.
+
 ### [Skill] Dependências entre Camadas
 
 - `Domain` não referencia nada; `Application` → `Domain`; `Infrastructure` → `Application`; `Api` compõe tudo.

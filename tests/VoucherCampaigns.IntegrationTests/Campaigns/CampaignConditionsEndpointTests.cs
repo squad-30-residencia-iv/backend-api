@@ -266,15 +266,14 @@ public class CampaignConditionsEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Put_CampaignFromAnotherNetwork_ReturnsForbidden()
+    public async Task Put_CampaignFromAnotherNetwork_ReturnsNotFound()
     {
         var otherNetwork = await AddNetworkAsync();
         var foreign = await CreateCampaignAsync(Client(networkId: otherNetwork), otherNetwork);
 
         var response = await Client().PutAsync(ConditionsRoute(foreign), Json(ValidBody));
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
-        Assert.Equal("SCOPE_FORBIDDEN", (await TestAuth.ReadProblemAsync(response)).GetProperty("code").GetString());
+        await TestAuth.AssertHiddenAsync(response, CampaignContract.CampaignNotFound);
     }
 
     [Fact]

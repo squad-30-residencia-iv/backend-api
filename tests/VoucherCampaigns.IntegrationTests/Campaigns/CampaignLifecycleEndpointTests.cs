@@ -158,13 +158,13 @@ public class CampaignLifecycleEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Submit_FromAnotherNetwork_ReturnsForbidden()
+    public async Task Submit_FromAnotherNetwork_ReturnsNotFound()
     {
         var campaignId = await CreateReadyCampaignAsync();
 
         var response = await Client(Roles.Analista, TestAuth.OtherNetworkId).PostAsync($"{Route}/{campaignId}/submit", null);
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await TestAuth.AssertHiddenAsync(response, CampaignContract.CampaignNotFound);
     }
 
     private async Task<Guid> SubmitReadyCampaignAsync()

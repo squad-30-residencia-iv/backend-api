@@ -6,7 +6,6 @@ namespace VoucherCampaigns.Api.Cors;
 public sealed record PortalCorsOptions
 {
     public const string SectionName = "Cors";
-    public const string PolicyName = "Portal";
 
     private const string OriginsSection = SectionName + ":AllowedOrigins";
 
@@ -56,4 +55,12 @@ public sealed record PortalCorsOptions
             && string.IsNullOrEmpty(uri.Query)
             && string.IsNullOrEmpty(uri.Fragment);
     }
+}
+
+public static class PortalCorsSetup
+{
+    /// <summary>Origens do portal (seção <c>Cors</c>), conferidas na subida pelo <c>ValidateConfiguration</c>.</summary>
+    public static IServiceCollection AddPortalCors(this IServiceCollection services) => services
+        .AddCors()
+        .AddSingleton(provider => PortalCorsOptions.FromConfiguration(provider.GetRequiredService<IConfiguration>()));
 }

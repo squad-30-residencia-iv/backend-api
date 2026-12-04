@@ -4,27 +4,27 @@ namespace VoucherCampaigns.Application.Identity;
 
 /// <summary>Criação de aplicação satélite pelo administrador.</summary>
 public record CreateSatelliteAppRequest(
-    [Required(ErrorMessage = "Nome é obrigatório.")]
-    [StringLength(150, MinimumLength = 1, ErrorMessage = "Nome deve ter entre 1 e 150 caracteres.")]
+    [Required(ErrorMessage = SatelliteAppContract.NameRequired)]
+    [StringLength(SatelliteAppContract.NameMaxLength, MinimumLength = 1, ErrorMessage = SatelliteAppContract.NameLength)]
     string Name,
 
-    [Required(ErrorMessage = "ClientId é obrigatório.")]
-    [StringLength(100, MinimumLength = 1, ErrorMessage = "ClientId deve ter entre 1 e 100 caracteres.")]
+    [Required(ErrorMessage = SatelliteAppContract.ClientIdRequired)]
+    [StringLength(SatelliteAppContract.ClientIdMaxLength, MinimumLength = 1, ErrorMessage = SatelliteAppContract.ClientIdLength)]
     string ClientId,
 
-    [Required(ErrorMessage = "Rede é obrigatória.")]
+    [Required(ErrorMessage = SatelliteAppContract.NetworkRequired)]
     Guid? NetworkId,
 
-    [Required(ErrorMessage = "Escopos são obrigatórios.")]
+    [Required(ErrorMessage = SatelliteAppContract.ScopesRequired)]
     IReadOnlyList<string> Scopes);
 
 /// <summary>Atualização dos dados da aplicação satélite.</summary>
 public record UpdateSatelliteAppRequest(
-    [Required(ErrorMessage = "Nome é obrigatório.")]
-    [StringLength(150, MinimumLength = 1, ErrorMessage = "Nome deve ter entre 1 e 150 caracteres.")]
+    [Required(ErrorMessage = SatelliteAppContract.NameRequired)]
+    [StringLength(SatelliteAppContract.NameMaxLength, MinimumLength = 1, ErrorMessage = SatelliteAppContract.NameLength)]
     string Name,
 
-    [Required(ErrorMessage = "Escopos são obrigatórios.")]
+    [Required(ErrorMessage = SatelliteAppContract.ScopesRequired)]
     IReadOnlyList<string> Scopes);
 
 /// <summary>Dados cadastrais da aplicação satélite (sem segredo).</summary>

@@ -505,8 +505,8 @@ public class CampaignCancellationEndpointTests : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await _factory.CreateClient().PostAsJsonAsync(route, body)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await User(_factory, Roles.Administrador).PostAsJsonAsync(route, body)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await _factory.CreateClient()
-            .WithBearer(TestAuth.CreateToken(_factory, Roles.Analista, TestAuth.OtherNetworkId)).PostAsJsonAsync(route, body)).StatusCode);
+        await TestAuth.AssertHiddenAsync(await _factory.CreateClient()
+            .WithBearer(TestAuth.CreateToken(_factory, Roles.Analista, TestAuth.OtherNetworkId)).PostAsJsonAsync(route, body), CampaignContract.CampaignNotFound);
         Assert.Equal(HttpStatusCode.NotFound, (await CancelAsync(User(_factory), Guid.NewGuid())).StatusCode);
         (await CancelAsync(User(_factory, Roles.Gestor), scenario.CampaignId)).EnsureSuccessStatusCode();
     }

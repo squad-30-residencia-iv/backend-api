@@ -154,13 +154,15 @@ public class CampaignServiceTests
     }
 
     [Fact]
-    public async Task GetByIdAsync_ForCampaignOfAnotherNetwork_ThrowsScopeForbidden()
+    public async Task GetByIdAsync_ForCampaignOfAnotherNetwork_ThrowsNotFound()
     {
+        // Campanha de outra rede responde como inexistente (spec GH-095, SEC-14).
         var other = new Network { Name = "Outra rede", TimeZone = "America/Sao_Paulo" };
         _campaigns.Added.Add(new Campaign { NetworkId = other.Id, Network = other, Name = "Fora do escopo" });
 
-        await Assert.ThrowsAsync<ScopeForbiddenException>(() =>
+        var exception = await Assert.ThrowsAsync<ResourceNotFoundException>(() =>
             CreateService(Network).GetByIdAsync(_campaigns.Added[0].Id, CancellationToken.None));
+        Assert.Equal(CampaignContract.CampaignNotFound, exception.Message);
     }
 
     [Theory]
