@@ -4,10 +4,9 @@ using VoucherCampaigns.Application.Authentication;
 namespace VoucherCampaigns.Infrastructure.Authentication;
 
 /// <summary>
-/// Bloqueio do <c>POST /satellite/token</c> depois de <see cref="MaxFailedAttempts"/> segredos errados em
-/// <see cref="LockoutWindow"/>, por <c>clientId</c> + origem (spec GH-071, D-2; SEC-05 da auditoria). O dicionário tem
-/// teto: acima dele, as entradas vencidas são descartadas, e a falha nova de uma chave desconhecida deixa de ser contada
-/// aqui (o limite nativo por IP continua valendo). O estado é desta instância (PA-1 da spec).
+/// Implementação em memória de <see cref="ISatelliteTokenRateLimiter"/> (mantida para testes unitários e referência
+/// das constantes <see cref="MaxFailedAttempts"/> e <see cref="LockoutWindow"/>). Em produção usa-se
+/// <see cref="DatabaseSatelliteTokenRateLimiter"/> (spec GH-081, SEC-05, PA-3).
 /// </summary>
 public class SatelliteTokenRateLimiter(TimeProvider timeProvider, int maxTrackedClients = SatelliteTokenRateLimiter.MaxTrackedClients)
     : ISatelliteTokenRateLimiter
@@ -27,6 +26,22 @@ public class SatelliteTokenRateLimiter(TimeProvider timeProvider, int maxTracked
 
     /// <summary>Quantas chaves estão sendo acompanhadas (para os testes do teto).</summary>
     public int TrackedCount => _states.Count;
+
+    public Task<TimeSpan?> LockoutRemainingAsync(
+        string clientId, string? origin = null, CancellationToken cancellationToken = default) =>
+        Task.FromResult(LockoutRemaining(clientId, origin));
+
+    public Task RecordFailureAsync(string clientId, string? origin = null, CancellationToken cancellationToken = default)
+    {
+        RecordFailure(clientId, origin);
+        return Task.CompletedTask;
+    }
+
+    public Task ResetAsync(string clientId, string? origin = null, CancellationToken cancellationToken = default)
+    {
+        Reset(clientId, origin);
+        return Task.CompletedTask;
+    }
 
     public TimeSpan? LockoutRemaining(string clientId, string? origin = null)
     {

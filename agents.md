@@ -221,6 +221,16 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 - **Escrita da campanha:** carregue por `RequireExistingAsync`/`RequireForUpdateAsync` (conferem o `If-Match`) e grave por `SaveGuardedAsync` (sobe a `version`). Uma escrita que fuja desses dois não conta versão nem recusa a edição antiga.
 - **Idempotência por `transactionId`:** toda devolução da transação repetida passa por `PurchaseFingerprint.EnsureSame`. Campo novo que muda a compra entra no texto canônico de `PurchaseFingerprint`; atributo do público não entra.
 
+### [Skill] Endurecimento de produção (spec GH-081)
+
+- `Api/Security/ProductionHardeningExtensions.cs`: `builder.AddProductionHardening()` registra as opções (lidas depois do `Build`, como `AuthOptions`); `app.UseProductionHardening()` valida e entra antes de `UseExceptionHandler`, `UseHttpsRedirection`, `UseCors` e `UseRateLimiter`. Configuração inválida impede a inicialização (`Configuração inválida`).
+- Proxy: sem `Hosting:ForwardedHeaders:KnownProxies` ou `KnownNetworks` (CIDR), nenhum `X-Forwarded-*` é aceito. Atrás de proxy, sem isso o limite por IP (login e `POST /satellite/token`) vê só o IP do proxy.
+- Fora de Development e Testing: `AllowedHosts` não pode ser `*` nem vazio, e valor com `nao-usar-em-producao` na seção `Auth` derruba o startup. Teste que sobe com `UseEnvironment("Production")` precisa de `AllowedHosts` (ex.: `localhost`) nas configurações.
+- Cabeçalhos de segurança e HSTS em `Hosting:SecurityHeaders`; a CSP da API não vale em Development.
+- O bloqueio de `POST /satellite/token` por `clientId` + IP é `DatabaseSatelliteTokenRateLimiter` (tabela `satellite_token_attempts`), assíncrono, com `LockoutRemainingAsync` para o `Retry-After`.
+- Testes em `tests/VoucherCampaigns.IntegrationTests/Hardening` sobem um host mínimo com `TestServer`, sem `ApiFactory` nem banco.
+- `appsettings.Development.json` fica fora do `dotnet publish`; `.gitleaks.toml` tem exceção para ele. Nunca coloque segredo novo ali. Segurança de pacotes e segredos em `.github/workflows/security.yml`; testes em PostgreSQL no job `ci-postgres` do `standard.yml`.
+
 ### [Skill] Dependências entre Camadas
 
 - `Domain` não referencia nada; `Application` → `Domain`; `Infrastructure` → `Application`; `Api` compõe tudo.

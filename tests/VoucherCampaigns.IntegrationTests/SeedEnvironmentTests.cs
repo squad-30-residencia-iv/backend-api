@@ -13,6 +13,8 @@ public class SeedEnvironmentTests
 {
     private static readonly Dictionary<string, string?> ProductionSettings = new()
     {
+        // Fora de Development AllowedHosts não pode ser "*" (spec GH-081); o cliente de teste chama "localhost".
+        ["AllowedHosts"] = "localhost",
         // Fora de Development não há chave local; sem ela a API não inicia.
         ["Auth:Jwt:SigningKey"] = "chave-de-teste-com-mais-de-trinta-e-dois-caracteres",
         ["Auth:Satellite:SigningKey"] = "chave-de-satelite-de-teste-com-mais-de-trinta-e-dois"

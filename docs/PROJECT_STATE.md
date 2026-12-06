@@ -15,6 +15,8 @@
 
 ## 🚧 Tarefas em Andamento
 
+- [ ] [SQUAD-2] Endurecimento, Grupo 2 (spec `in-progress/GH-081-endurecimento-grupo-2-producao.md`): fatia 1 (SEC-12, SEC-13, F-05 na API), SEC-07 parcial, SEC-18 e SEC-05 multi-instância em banco (`satellite_token_attempts`, PA-3 decidido). O bloqueio de `POST /satellite/token` é `DatabaseSatelliteTokenRateLimiter` com `LockoutRemainingAsync` (Retry-After da GH-095). PA-1 (HMAC-SHA256 + máscara), PA-2 (mascarar na origem + saneamento administrativo) e PA-4 (rotação preventiva) decididos. Falta rodar `dotnet test` (SQLite e PostgreSQL) e definir `AllowedHosts`/proxies por ambiente (PA-5). Pendentes: SEC-09 (spec própria) e F-25 (portal).
+- [ ] [SQUAD-2] Avisar infraestrutura e frontend (Grupo 2): produção só sobe com `AllowedHosts` explícito; CSP do portal no servidor que o entrega (primeiro em `Report-Only`); MSW fora do bundle de produção (F-25). Detalhes em `docs/operations/endurecimento-producao.md`.
 - [x] [SQUAD-2] Issue #95, higiene da API (Grupo 5 da auditoria; SEC-14, QUA-03 a QUA-06 e QUA-08): spec `completed/GH-095-higiene-da-api.md`.
   - Recurso de outra rede pedido pelo id responde `404 NOT_FOUND`, igual ao inexistente (`NetworkScope.EnsureVisible`); grupo de outra rede na campanha e na prévia, o `422` do grupo inexistente. A rede informada por quem chama continua `403 SCOPE_FORBIDDEN`.
   - `SatelliteAppManagementService` foi para a Application, com `ISatelliteAppRepository` e `ISatelliteSecretGenerator`; o `400` dele traz o campo em PascalCase.
@@ -31,7 +33,7 @@
 - [ ] [SQUAD-2] Avisar o PDV: `Retry-After` no `429 SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED`; da GH-097, a `GET` com CPF na URL saiu, o `422 TRANSACTION_PAYLOAD_MISMATCH` e a paginação da busca de vouchers (tudo já no `docs/integracao-pdv.md`).
 - [x] [SQUAD-2] Issue #71, superfície HTTP e deploy (fatia 3 da fila da auditoria alinhada em 2026-11-30): spec `completed/GH-071-superficie-http-e-deploy.md`. SEC-19, SEC-17, ARQ-02, ARQ-03 e o resto da SEC-21.
 - [ ] [SQUAD-2] Avisar o squad (issue #71, fatia 3): o PostgreSQL do `docker compose` foi para `127.0.0.1:5433` (recriar o contêiner com `docker compose up -d`, trocar a porta no `.env` e no `TEST_POSTGRES_CONNECTION`); o `.env` só é lido da raiz do repositório (pasta do `VoucherCampaigns.slnx`); fora de `Development` a API exige `Database__Provider` e `Database__ConnectionString` e não migra na subida.
-- [ ] [SQUAD-2] Deploy (quando houver pipeline): rodar `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run <imagem> --migrate`) antes de subir a versão nova. Fora desta fatia: SEC-13 (`AllowedHosts`) e SEC-12 (HSTS e `ForwardedHeaders`), que dependem do domínio e do proxy reais. O SEC-14 foi feito na GH-095.
+- [ ] [SQUAD-2] Deploy (quando houver pipeline): rodar `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run <imagem> --migrate`) antes de subir a versão nova. SEC-13 (`AllowedHosts`) e SEC-12 (HSTS e `ForwardedHeaders`) entram na GH-081; o SEC-14 foi feito na GH-095.
 - [x] [SQUAD-2] GH-079, lote na lista de vigentes do PDV: spec `completed/GH-079-lote-na-lista-de-vigentes.md`. `GET /satellite/campaigns` voltou a listar a campanha em lote (a consulta do motor a excluía), com `batch: true` e sem `requiredAttributes` nem `historyWindows`.
 - [ ] [SQUAD-2] Avisar o PDV: `GET /satellite/campaigns` ganhou `batch` (verdadeiro na campanha em lote, que não concede na compra). Guia em `docs/integracao-pdv.md` (PR #86).
 - [x] [SQUAD-2] Issue #71, QUA-01 e PERF-04 (fatia 4 da fila da auditoria): spec `completed/GH-071-cadastro-de-app-e-codigo-de-produto.md`.
@@ -122,6 +124,11 @@
 
 ## ✅ Últimas Entregas Concluídas
 
+- **Endurecimento, Grupo 2, fatia 1, SEC-07 parcial e SEC-18 (2026-12-06, em andamento).** Spec `in-progress/GH-081-endurecimento-grupo-2-producao.md`.
+  - **API:** `Api/Security/ProductionHardeningExtensions.cs` (`AddProductionHardening` / `UseProductionHardening`, ligado no `Program.cs` junto com `--migrate`): Forwarded Headers só de proxies em `Hosting:ForwardedHeaders`, HSTS fora de Development, cabeçalhos de segurança, `AllowedHosts: *` recusado fora de Development e Testing, valor `nao-usar-em-producao` em `Auth` recusado fora de Development, sem cabeçalho `Server`.
+  - **Repositório:** `appsettings.Development.json` fora do publish, `.dockerignore`, `.gitleaks.toml`, `.github/dependabot.yml`, `.github/workflows/security.yml` e job `ci-postgres` no `standard.yml`.
+  - **Testes:** `Hardening/ProductionHardeningTests.cs` (TestServer, sem banco); `SeedEnvironmentTests` ganhou `AllowedHosts=localhost` nas configurações de Production.
+  - **SEC-05:** `DatabaseSatelliteTokenRateLimiter` na tabela `satellite_token_attempts`; a interface devolve `LockoutRemainingAsync` para o `Retry-After`.
 - **Issue #71: superfície HTTP e deploy (2026-11-30).** Spec `completed/GH-071-superficie-http-e-deploy.md`, fatia 3 da fila da auditoria.
   - **SEC-19:** o PostgreSQL do `docker compose` publica só em `127.0.0.1:5433`.
   - **SEC-17:** `.dockerignore` novo. O `Dockerfile` restaura numa camada só com os projetos, copia só `src/` e roda com o usuário sem privilégio da imagem (`$APP_UID`).

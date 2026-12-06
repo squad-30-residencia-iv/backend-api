@@ -38,6 +38,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<User> Users => Set<User>();
     public DbSet<RevokedToken> RevokedTokens => Set<RevokedToken>();
     public DbSet<SatelliteApp> SatelliteApps => Set<SatelliteApp>();
+    public DbSet<SatelliteTokenAttempt> SatelliteTokenAttempts => Set<SatelliteTokenAttempt>();
     public DbSet<CustomerGroup> CustomerGroups => Set<CustomerGroup>();
     public DbSet<CustomerGroupMember> CustomerGroupMembers => Set<CustomerGroupMember>();
     public DbSet<CampaignCustomerGroup> CampaignCustomerGroups => Set<CampaignCustomerGroup>();

@@ -1,4 +1,4 @@
-# Contexto do build da imagem (spec GH-071, superfície HTTP e deploy; SEC-17).
+# Contexto do build da imagem (spec GH-071, superfície HTTP e deploy; SEC-17; spec GH-081, SEC-07).
 # O Dockerfile só copia os projetos de src/; esta lista mantém fora do contexto o que não deve
 # nem chegar ao daemon: segredos locais, bancos SQLite, saídas de build e o que não vai para a imagem.
 
@@ -13,6 +13,7 @@
 
 **/.env
 **/.env.*
+!.env.example
 
 **/bin/
 **/obj/
@@ -20,6 +21,7 @@
 **/*.db
 **/*.db-shm
 **/*.db-wal
+TestResults
 
 tests/
 docs/
