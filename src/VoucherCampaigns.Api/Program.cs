@@ -3,6 +3,7 @@ using Microsoft.Net.Http.Headers;
 using VoucherCampaigns.Api.Authentication;
 using VoucherCampaigns.Api.Cors;
 using VoucherCampaigns.Api.Errors;
+using VoucherCampaigns.Api.Security;
 using VoucherCampaigns.Api.Vouchers;
 using VoucherCampaigns.Application.Audit;
 using VoucherCampaigns.Application.Campaigns;
@@ -28,6 +29,7 @@ if (string.Equals(environmentName, Environments.Development, StringComparison.Or
 }
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddProductionHardening();
 
 builder.Services.AddControllers()
     .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = ApiProblems.Validation);
@@ -91,6 +93,9 @@ app.Services.GetRequiredService<VoucherOptions>();
 var portalCors = app.Services.GetRequiredService<PortalCorsOptions>();
 
 await app.Services.MigrateDatabaseAsync();
+
+// Spec GH-081: Forwarded Headers, cabeçalhos de segurança e HSTS vêm antes de tudo; o limite por IP precisa do IP real.
+app.UseProductionHardening();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

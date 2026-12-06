@@ -911,6 +911,38 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                     b.ToTable("satellite_apps", (string)null);
                 });
 
+            modelBuilder.Entity("VoucherCampaigns.Domain.Identity.SatelliteTokenAttempt", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("failed_count");
+
+                    b.Property<DateTime>("FirstAttemptAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("first_attempt_at");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Key")
+                        .HasName("pk_satellite_token_attempts");
+
+                    b.HasIndex("UpdatedAt")
+                        .HasDatabaseName("ix_satellite_token_attempts_updated_at");
+
+                    b.ToTable("satellite_token_attempts", (string)null);
+                });
+
             modelBuilder.Entity("VoucherCampaigns.Domain.Identity.User", b =>
                 {
                     b.Property<Guid>("Id")

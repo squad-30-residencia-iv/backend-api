@@ -15,6 +15,8 @@
 
 ## 🚧 Tarefas em Andamento
 
+- [ ] [SQUAD-2] Endurecimento, Grupo 2 (spec `in-progress/GH-081-endurecimento-grupo-2-producao.md`): fatia 1 (SEC-12, SEC-13, F-05 na API), SEC-07 parcial, SEC-18 e SEC-05 multi-instância em banco (`satellite_token_attempts`, PA-3 decidido) escritas, **sem compilar**. PA-1 (HMAC-SHA256 + máscara), PA-2 (mascarar na origem + saneamento administrativo) e PA-4 (rotação preventiva) decididos. Falta gerar migração dupla (`AddSatelliteTokenAttempts`), rodar `dotnet test` (SQLite e PostgreSQL) e definir `AllowedHosts`/proxies por ambiente (PA-5). Pendentes: SEC-09 (spec própria) e F-25 (portal).
+- [ ] [SQUAD-2] Avisar infraestrutura e frontend (Grupo 2): produção só sobe com `AllowedHosts` explícito; CSP do portal no servidor que o entrega (primeiro em `Report-Only`); MSW fora do bundle de produção (F-25). Detalhes em `docs/operations/endurecimento-producao.md`.
 - [x] [SQUAD-2] Issue #71, QUA-02 (fatia 4 da fila da auditoria): spec `completed/GH-071-conflito-de-gravacao.md`. No conflito de índice único, `TrySaveChangesAsync` da concessão e do resgate limpa o contexto, e a gravação seguinte não reinsere a tentativa perdida (antes: `500` raro).
 - [x] [SQUAD-2] Issue #77 (tags de campanha, parte do backend): spec `completed/GH-077-tags-de-campanha.md`. A escolha entre lista fechada e texto livre ainda depende do PO (PA-1); a spec segue a lista fechada por rede.
 - [ ] [SQUAD-2] Avisar o frontend (issue #77): cadastro em `/api/v1/campaign-tags` (administrador), `PUT /campaigns/{id}/tags` (até 5, em qualquer status), `tags` no `CampaignResponse` e o filtro `GET /campaigns?tagId=`.
@@ -95,6 +97,11 @@
 
 ## ✅ Últimas Entregas Concluídas
 
+- **Endurecimento, Grupo 2, fatia 1, SEC-07 parcial e SEC-18 (2026-12-06, em andamento).** Spec `in-progress/GH-081-endurecimento-grupo-2-producao.md`.
+  - **API:** `Api/Security/ProductionHardeningExtensions.cs` (`AddProductionHardening` / `UseProductionHardening`, ligado no `Program.cs`): Forwarded Headers só de proxies em `Hosting:ForwardedHeaders`, HSTS fora de Development, cabeçalhos de segurança, `AllowedHosts: *` recusado fora de Development e Testing, valor `nao-usar-em-producao` em `Auth` recusado fora de Development, sem cabeçalho `Server`.
+  - **Repositório:** `appsettings.Development.json` fora do publish, `.dockerignore`, `.gitleaks.toml`, `.github/dependabot.yml`, `.github/workflows/security.yml` e job `ci-postgres` no `standard.yml`.
+  - **Testes:** `Hardening/ProductionHardeningTests.cs` (TestServer, sem banco); `SeedEnvironmentTests` ganhou `AllowedHosts=localhost` nas configurações de Production.
+  - **Estado:** escritos sem SDK .NET disponível; não compilados.
 - **GH-079: emissão do lote na virada da vigência (2026-11-30).** Spec `completed/GH-079-emissao-do-lote.md`.
   - **Job:** `BatchIssuanceService`, intervalo `Vouchers:BatchIssuanceSeconds` (padrão 60; `0` desliga; o `ApiFactory` desliga). O primeiro passo espera o intervalo inteiro. Lista as campanhas devidas e emite uma por escopo; falha de uma não para as outras.
   - **Quem entra:** só campanha com grupo, status gravado `Scheduled` ou `Active`, vigência já começada e saldo restante. CPFs = união distinta dos grupos **ativos** no momento da emissão. Quantidade = `perCustomerVoucherLimit`, parando no teto (`TryReserveAsync`).

@@ -1,0 +1,13 @@
+# SEC-07. Estende as regras padrão do gitleaks.
+title = "voucher-campaigns"
+
+[extend]
+useDefault = true
+
+# Os valores de src/VoucherCampaigns.Api/appsettings.Development.json (chave JWT, segredo do pdv-demo e senhas
+# de Auth:MockUsers) são de demonstração: levam o marcador "nao-usar-em-producao", a API recusa o marcador fora de
+# Development (Program.cs e ProductionHardeningExtensions) e o arquivo não vai para o publish nem para a imagem.
+# Remova esta exceção se o time decidir tirar esses valores do repositório.
+[allowlist]
+description = "Segredos de demonstração de Development"
+paths = ['''src/VoucherCampaigns\.Api/appsettings\.Development\.json''']
