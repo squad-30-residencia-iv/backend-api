@@ -30,7 +30,7 @@ public class SatelliteController(ISatelliteTokenService tokenService) : Controll
         // O bloqueio é por clientId + IP (spec GH-071, D-2): errar o segredo de outra origem não trava o PDV legítimo.
         var origin = HttpContext.Connection.RemoteIpAddress?.ToString();
 
-        if (rateLimiter.IsLockedOut(clientId, origin))
+        if (await rateLimiter.IsLockedOutAsync(clientId, origin, cancellationToken))
         {
             return ApiProblems.Result(
                 HttpContext,
@@ -43,12 +43,12 @@ public class SatelliteController(ISatelliteTokenService tokenService) : Controll
 
         if (response is null)
         {
-            rateLimiter.RecordFailure(clientId, origin);
+            await rateLimiter.RecordFailureAsync(clientId, origin, cancellationToken);
             return ApiProblems.Result(
                 HttpContext, StatusCodes.Status401Unauthorized, ErrorCodes.InvalidClient, ApiProblems.InvalidClientDetail);
         }
 
-        rateLimiter.Reset(clientId, origin);
+        await rateLimiter.ResetAsync(clientId, origin, cancellationToken);
         return Ok(response);
     }
 

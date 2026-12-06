@@ -209,6 +209,15 @@ Qualquer assistente que iniciar uma sessão de desenvolvimento deve seguir estri
 - **Concessão:** `GetApprovedCampaignsAsync(networkId, utcNow)` só traz agendada, ativa ou pausada dentro da vigência; o resto não chega ao avaliador (`NoCampaignMatched`).
 - **Trilha:** seção que pode crescer com a lista precisa de resumo próprio (alvos, alvos de resgate, escopo, público), com o que entrou e saiu no depois, senão dois resumos iguais escondem a troca. `AppendAudit` grava `truncated` se ainda passar de `AuditJson.MaxPayloadLength`.
 
+### [Skill] Endurecimento de produção (spec GH-081)
+
+- `Api/Security/ProductionHardeningExtensions.cs`: `builder.AddProductionHardening()` registra as opções (lidas depois do `Build`, como `AuthOptions`); `app.UseProductionHardening()` valida e entra antes de `UseExceptionHandler`, `UseHttpsRedirection`, `UseCors` e `UseRateLimiter`. Configuração inválida impede a inicialização (`Configuração inválida`).
+- Proxy: sem `Hosting:ForwardedHeaders:KnownProxies` ou `KnownNetworks` (CIDR), nenhum `X-Forwarded-*` é aceito. Atrás de proxy, sem isso o limite por IP (login e `POST /satellite/token`) vê só o IP do proxy.
+- Fora de Development e Testing: `AllowedHosts` não pode ser `*` nem vazio, e valor com `nao-usar-em-producao` na seção `Auth` derruba o startup. Teste que sobe com `UseEnvironment("Production")` precisa de `AllowedHosts` (ex.: `localhost`) nas configurações.
+- Cabeçalhos de segurança e HSTS em `Hosting:SecurityHeaders`; a CSP da API não vale em Development.
+- Testes em `tests/VoucherCampaigns.IntegrationTests/Hardening` sobem um host mínimo com `TestServer`, sem `ApiFactory` nem banco.
+- `appsettings.Development.json` fica fora do `dotnet publish`; `.gitleaks.toml` tem exceção para ele. Nunca coloque segredo novo ali. Segurança de pacotes e segredos em `.github/workflows/security.yml`; testes em PostgreSQL no job `ci-postgres` do `standard.yml`.
+
 ### [Skill] Dependências entre Camadas
 
 - `Domain` não referencia nada; `Application` → `Domain`; `Infrastructure` → `Application`; `Api` compõe tudo.

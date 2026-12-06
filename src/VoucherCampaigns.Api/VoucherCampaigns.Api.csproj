@@ -12,6 +12,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- SEC-07: a chave, o segredo do pdv-demo e as senhas de desenvolvimento não vão para a imagem publicada. -->
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../VoucherCampaigns.Application/VoucherCampaigns.Application.csproj" />
     <ProjectReference Include="../VoucherCampaigns.Infrastructure/VoucherCampaigns.Infrastructure.csproj" />
     <ProjectReference Include="../VoucherCampaigns.Infrastructure.Migrations.Sqlite/VoucherCampaigns.Infrastructure.Migrations.Sqlite.csproj" />

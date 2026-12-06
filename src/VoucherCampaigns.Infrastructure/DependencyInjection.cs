@@ -87,7 +87,7 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddScoped<ISatelliteAppStatus, SatelliteAppStatus>();
         services.AddScoped<ISatelliteTokenService, SatelliteTokenService>();
-        services.AddSingleton<ISatelliteTokenRateLimiter, SatelliteTokenRateLimiter>();
+        services.AddScoped<ISatelliteTokenRateLimiter, DatabaseSatelliteTokenRateLimiter>();
         services.AddScoped<VoucherCampaigns.Application.Identity.ISatelliteAppManagementService, VoucherCampaigns.Infrastructure.Identity.SatelliteAppManagementService>();
 
         return services;
