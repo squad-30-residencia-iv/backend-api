@@ -14,7 +14,8 @@ public class DatabaseUserCredentialStore(AppDbContext db) : IUserCredentialStore
         var user = await db.Users.AsNoTracking()
             .FirstOrDefaultAsync(candidate => candidate.Email == normalized, cancellationToken);
 
-        if (user is null || !PasswordHasher.Verify(password, user.PasswordHash))
+        var matched = PasswordHasher.Verify(password, user?.PasswordHash ?? PasswordHasher.DummyHash);
+        if (user is null || !matched)
         {
             return null;
         }

@@ -8,7 +8,7 @@
 
 - **Sprint:** Sprint 1
 - **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`), a emissão do lote (GH-079) e o contexto limpo depois do conflito de gravação (issue #71, QUA-02). O job gera os vouchers no início da vigência; campanha com grupo sai do motor do PDV. No conflito de índice único, a concessão e o resgate limpam o contexto antes da gravação seguinte. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
-- **Última atualização:** 2026-12-06 (issue #95 QUA-07: aliases das apps satélite; endurecimento GH-081 na staging; GH-095 e GH-097).
+- **Última atualização:** 2026-12-06 (Grupo 1: GH-080 cookie/logout, GH-082 SEC-10/22; issue #95 QUA-07; GH-081).
 - **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. O modelo de condições em vigor é o da US-01.4.
 
 ---
@@ -42,7 +42,8 @@
   - O `clientId` repetido é decidido pelo índice único (`422`, não mais `500` em pedidos simultâneos).
   - Busca por código de produto pela coluna nova `products.normalized_code`, indexada (migração `ProductNormalizedCode`).
 - [ ] [SQUAD-2] Avisar o frontend (issue #71, QUA-01): `POST /satellite/apps` pode responder `422 SATELLITE_APP_NETWORK_NOT_FOUND` ou `SATELLITE_APP_NETWORK_INACTIVE` (o seletor já só oferece redes existentes).
-- [ ] [SQUAD-2] Fatia 4 da fila da auditoria que espera a fatia 2: SEC-10 (tempo do login) e SEC-22 (registro de eventos de segurança) mexem no login e na senha, as mesmas áreas da GH-084 e da GH-085.
+- [x] [SQUAD-2] Grupo 1, sessão e login: specs `completed/GH-080-sessao-cookie-logout-chave-satelite.md` e `completed/GH-082-timing-e-log-de-login.md`. Cookie `vc_session`, logout com `jti`, chave do satélite distinta, PBKDF2 dummy no e-mail inexistente (SEC-10) e logs de login/logout (SEC-22). Portal: US-045.
+- [ ] [SQUAD-2] Troca de senha (GH-084/085, se existirem) e bloqueio por e-mail (PA-8 da GH-066) continuam fora do Grupo 1.
 - [x] [SQUAD-2] Issue #71, QUA-02 (fatia 4 da fila da auditoria): spec `completed/GH-071-conflito-de-gravacao.md`. No conflito de índice único, `TrySaveChangesAsync` da concessão e do resgate limpa o contexto, e a gravação seguinte não reinsere a tentativa perdida (antes: `500` raro).
 - [x] [SQUAD-2] Issue #77 (tags de campanha, parte do backend): spec `completed/GH-077-tags-de-campanha.md`. A escolha entre lista fechada e texto livre ainda depende do PO (PA-1); a spec segue a lista fechada por rede.
 - [ ] [SQUAD-2] Avisar o frontend (issue #77): cadastro em `/api/v1/campaign-tags` (administrador), `PUT /campaigns/{id}/tags` (até 5, em qualquer status), `tags` no `CampaignResponse` e o filtro `GET /campaigns?tagId=`.
@@ -125,6 +126,7 @@
 
 ## ✅ Últimas Entregas Concluídas
 
+- **Grupo 1, sessão (2026-12-06).** Specs `completed/GH-080-sessao-cookie-logout-chave-satelite.md` e `completed/GH-082-timing-e-log-de-login.md`. Cookie `vc_session`, logout com `jti`, SEC-10 (PBKDF2 dummy) e SEC-22 (logs). Portal: US-045.
 - **Issue #95 QUA-07 (2026-12-06).** Spec `completed/GH-095-qua-07-aliases-satelite.md`. Os records das apps satélite não expõem mais `Active` nem `NewSecret`; o JSON fica com `isActive` e `clientSecret`.
 - **Endurecimento, Grupo 2, fatias 1–3 e F-25 (2026-12-06).** Spec `in-progress/GH-081-endurecimento-grupo-2-producao.md` (SEC-09, CSP do host e `AllowedHosts` reais ficam para o primeiro deploy). Portal: US-044.
   - **API:** `Api/Security/ProductionHardeningExtensions.cs` (`AddProductionHardening` / `UseProductionHardening`, ligado no `Program.cs` junto com `--migrate`): Forwarded Headers só de proxies em `Hosting:ForwardedHeaders`, HSTS fora de Development, cabeçalhos de segurança, `AllowedHosts: *` recusado fora de Development e Testing, valor `nao-usar-em-producao` em `Auth` recusado fora de Development, sem cabeçalho `Server`.

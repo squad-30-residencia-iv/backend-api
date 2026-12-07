@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.IdentityModel.JsonWebTokens;
 using VoucherCampaigns.Application.Authentication;
 using VoucherCampaigns.Infrastructure.Authentication;
@@ -43,7 +45,8 @@ public class JwtAuthServiceTests
             Name = "Admin Plataforma"
         };
         var options = _options with { MockUsers = [admin] };
-        var service = new JwtAuthService(options, new FakeUserCredentialStore(options), new FixedTimeProvider(Now));
+        var service = new JwtAuthService(
+            options, new FakeUserCredentialStore(options), new FixedTimeProvider(Now), NullLogger<JwtAuthService>.Instance);
 
         var response = await service.AuthenticateAsync(
             new LoginRequest("admin@empresa.com", "Senha123"), CancellationToken.None);
@@ -75,8 +78,48 @@ public class JwtAuthServiceTests
         Assert.Null(response);
     }
 
+    [Fact]
+    public async Task Authenticate_LogsSuccessAndFailureWithoutSecrets()
+    {
+        var logger = new RecordingLogger();
+        var service = new JwtAuthService(
+            _options, new FakeUserCredentialStore(_options), new FixedTimeProvider(Now), logger);
+
+        await service.AuthenticateAsync(new LoginRequest("analista@empresa.com", "Senha123"), CancellationToken.None);
+        await service.AuthenticateAsync(new LoginRequest("ninguem@empresa.com", "Senha123"), CancellationToken.None);
+
+        Assert.Contains(logger.Events, item => item.Id == AuthLogEvents.LoginSucceeded.Id);
+        Assert.Contains(logger.Events, item => item.Id == AuthLogEvents.LoginFailed.Id);
+        Assert.All(logger.Messages, message =>
+        {
+            Assert.DoesNotContain("Senha123", message, StringComparison.Ordinal);
+            Assert.DoesNotContain("eyJ", message, StringComparison.Ordinal);
+        });
+    }
+
     private JwtAuthService CreateService() =>
-        new(_options, new FakeUserCredentialStore(_options), new FixedTimeProvider(Now));
+        new(_options, new FakeUserCredentialStore(_options), new FixedTimeProvider(Now), NullLogger<JwtAuthService>.Instance);
+
+    private sealed class RecordingLogger : ILogger<JwtAuthService>
+    {
+        public List<EventId> Events { get; } = [];
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Events.Add(eventId);
+            Messages.Add(formatter(state, exception));
+        }
+    }
 
     /// <summary>Imita o store do banco sem abrir uma conexão: e-mail sem caixa e senha exata.</summary>
     private sealed class FakeUserCredentialStore(AuthOptions options) : IUserCredentialStore

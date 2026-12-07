@@ -1,20 +1,27 @@
 using System.Text;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using VoucherCampaigns.Application.Authentication;
 
 namespace VoucherCampaigns.Infrastructure.Authentication;
 
-public class JwtAuthService(AuthOptions options, IUserCredentialStore credentialStore, TimeProvider timeProvider) : IAuthService
+public class JwtAuthService(
+    AuthOptions options,
+    IUserCredentialStore credentialStore,
+    TimeProvider timeProvider,
+    ILogger<JwtAuthService> logger) : IAuthService
 {
     public const string SuccessMessage = "Autenticação realizada com sucesso.";
 
     public async Task<AuthenticatedSession?> AuthenticateAsync(LoginRequest request, CancellationToken cancellationToken)
     {
+        var email = request.Email.Trim().ToLowerInvariant();
         var account = await credentialStore.FindByCredentialsAsync(request.Email, request.Password, cancellationToken);
 
         if (account is null)
         {
+            logger.LogInformation(AuthLogEvents.LoginFailed, "Login recusado para {Email}", email);
             return null;
         }
 
@@ -49,6 +56,7 @@ public class JwtAuthService(AuthOptions options, IUserCredentialStore credential
         var profile = new UserProfileResponse(account.UserId, account.Email, account.Name, account.Role, account.NetworkId);
 
         var response = new SessionResponse((int)lifetime.TotalSeconds, SuccessMessage, profile);
+        logger.LogInformation(AuthLogEvents.LoginSucceeded, "Login aceito para {Email} {UserId}", email, account.UserId);
         return new AuthenticatedSession(token, response);
     }
 
