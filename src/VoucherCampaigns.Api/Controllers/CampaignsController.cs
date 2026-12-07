@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VoucherCampaigns.Api.Authentication;
+using VoucherCampaigns.Api.Campaigns;
 using VoucherCampaigns.Api.Filters;
 using VoucherCampaigns.Application.Campaigns;
 using VoucherCampaigns.Application.Customers;
@@ -12,6 +13,7 @@ namespace VoucherCampaigns.Api.Controllers;
 [ApiController]
 [Authorize(Policy = AuthorizationPolicies.ManageCampaigns)]
 [Route("api/v1/campaigns")]
+[CampaignETag]
 public class CampaignsController(ICampaignService campaignService) : ControllerBase
 {
     /// <summary>Lista as campanhas da rede, das mais recentes para as mais antigas (US-01.9).</summary>

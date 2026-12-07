@@ -1,6 +1,6 @@
 # Especificação Técnica: GH-080 - Sessão, cookie e chave do satélite
 
-> Status: In Progress
+> Status: Completed
 > História de Usuário Relacionada: auditoria F-01, F-14, SEC-20
 > Responsável: Danilo Araujo
 > Data: 2026-11-30
@@ -56,18 +56,18 @@ Tabela `revoked_tokens`: `jti` (chave) e `expires_at`.
 
 ## 4. Checklist de Implementação
 
-- [ ] 1. Chave do satélite obrigatória e diferente da do usuário
-- [ ] 2. `jti`, tabela `revoked_tokens` e logout
-- [ ] 3. Cookie, CORS com credenciais e header de CSRF
-- [ ] 4. Testes de integração e `dotnet test`
+- [x] 1. Chave do satélite obrigatória e diferente da do usuário
+- [x] 2. `jti`, tabela `revoked_tokens` e logout
+- [x] 3. Cookie, CORS com credenciais e header de CSRF
+- [x] 4. Testes de integração (`SessionTests`, `PortalCorsTests`, `StartupEnvironmentTests`)
 
 ---
 
 ## 5. Casos de Teste Essenciais
 
-- [ ] Login 200 sem `token` no JSON e com `Set-Cookie` HttpOnly
-- [ ] Logout e o mesmo Bearer depois responde 401
-- [ ] Token de usuário em rota de satélite, e o contrário, respondem 401
-- [ ] Cookie sem `X-Requested-With` responde 401; com o header, entra
-- [ ] Startup recusa chave de satélite vazia, curta ou igual à do usuário
-- [ ] Preflight da origem do portal libera `X-Requested-With` e credenciais
+- [x] Login 200 sem `token` no JSON e com `Set-Cookie` HttpOnly
+- [x] Logout e o mesmo Bearer depois responde 401
+- [x] Token de usuário em rota de satélite, e o contrário, respondem 401
+- [x] Cookie sem `X-Requested-With` responde 401; com o header, entra
+- [x] Startup recusa chave de satélite vazia, curta ou igual à do usuário
+- [x] Preflight da origem do portal libera `X-Requested-With` e credenciais

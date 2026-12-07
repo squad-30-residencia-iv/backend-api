@@ -8,13 +8,43 @@
 
 - **Sprint:** Sprint 1
 - **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`), a emissão do lote (GH-079) e o contexto limpo depois do conflito de gravação (issue #71, QUA-02). O job gera os vouchers no início da vigência; campanha com grupo sai do motor do PDV. No conflito de índice único, a concessão e o resgate limpam o contexto antes da gravação seguinte. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
-- **Última atualização:** 2026-11-30 (GH-079, emissão do lote; issue #71, QUA-02: contexto limpo depois do conflito de gravação).
-- **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. A spec `GH-023-base-motor-e-decisoes.md` continua em `completed/`, mas o corpo ainda diz Draft e descreve a `CampaignCondition` removida; vale a nota do topo e a spec `GH-023-reconciliar-condicoes-e-corrigir-main.md`. O modelo de condições em vigor é o da US-01.4.
+- **Última atualização:** 2026-12-07 (GH-081 Grupo 2 fechada; HMAC/CSP/hosts reais ficam para o deploy).
+- **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. O modelo de condições em vigor é o da US-01.4.
 
 ---
 
 ## 🚧 Tarefas em Andamento
 
+- [x] [SQUAD-2] Endurecimento, Grupo 2 (spec `completed/GH-081-endurecimento-grupo-2-producao.md`): fatias 1–3 (SEC-12, SEC-13, F-05 na API, SEC-07 parcial, SEC-18, SEC-05 em banco). F-25 no portal (US-044).
+- [ ] [SQUAD-2] Avisar infraestrutura (Grupo 2 / PA-5): produção só sobe com `AllowedHosts` explícito; CSP do portal no servidor que o entrega (primeiro em `Report-Only`). Detalhes em `docs/operations/endurecimento-producao.md`.
+- [ ] [SQUAD-2] SEC-09 (HMAC do CPF): spec própria no primeiro deploy com dado de cliente. Decisões PA-1 e PA-2 da GH-081.
+- [x] [SQUAD-2] Issue #95, higiene da API (Grupo 5 da auditoria; SEC-14, QUA-03 a QUA-08): specs `completed/GH-095-higiene-da-api.md` e `completed/GH-095-qua-07-aliases-satelite.md`.
+  - Recurso de outra rede pedido pelo id responde `404 NOT_FOUND`, igual ao inexistente (`NetworkScope.EnsureVisible`); grupo de outra rede na campanha e na prévia, o `422` do grupo inexistente. A rede informada por quem chama continua `403 SCOPE_FORBIDDEN`.
+  - `SatelliteAppManagementService` foi para a Application, com `ISatelliteAppRepository` e `ISatelliteSecretGenerator`; o `400` dele traz o campo em PascalCase.
+  - `429 SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED` no catálogo (`ErrorCodes.SatelliteTokenLockedOut`) e com `Retry-After`.
+  - `AddApplication()`, `ValidateConfiguration()` e `AddPortalCors()` no lugar dos registros soltos do `Program.cs`; `Microsoft.IdentityModel.JsonWebTokens` no lugar do `System.IdentityModel.Tokens.Jwt`.
+  - Status das specs GH-023 e GH-061 corrigidos.
+  - QUA-07: a resposta das apps satélite só traz `isActive` e `clientSecret` (sem aliases `active` e `newSecret`).
+- [x] [SQUAD-2] Issue #97, motor e contrato (Grupo 3 da auditoria; SEC-06, SEC-23, ARQ-01 e PERF-03): spec `completed/GH-097-motor-e-contrato.md`. Migração `MotorAndContractHardening`.
+  - A `GET /satellite/customers/{cpf}/vouchers` saiu; fica só o `POST .../customers/vouchers/search`.
+  - Concessão e resgate gravam `request_hash` (SHA-256 do pedido canônico); a transação repetida com outro pedido responde `422 TRANSACTION_PAYLOAD_MISMATCH`. Linhas antigas, sem impressão, não são comparadas.
+  - Campanha com `version` (coluna nova, padrão 1), `ETag` em toda resposta de `/campaigns` e `If-Match` opcional nas escritas: versão antiga responde `412 CAMPAIGN_VERSION_MISMATCH`.
+  - Paginação opcional (`page`, `pageSize`, `X-Total-Count`) em redes, regiões, lojas, categorias, produtos, tags, grupos, aplicações satélite, trilha e busca de vouchers do satélite. O CORS do portal aceita `If-Match` e expõe `ETag` e `X-Total-Count`.
+  - SEC-24 sem mudança: espera o cliente responder se o gestor que editou o rascunho pode aprovar (motivo na issue #97).
+- [ ] [SQUAD-2] Issue no frontend (Grupo 3 / GH-097): `version`/`ETag`/`If-Match` com `412 CAMPAIGN_VERSION_MISMATCH`, paginação nas listas e o pedido de migrar para elas antes da paginação obrigatória. QUA-07 e o mock de pause/end de outra rede (404) estão na US-043. `GET /vouchers?networkId=` de outra rede continua 403 (SEC-14 tipo C).
+- [ ] [SQUAD-2] Avisar o PDV: `Retry-After` no `429 SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED`; da GH-097, a `GET` com CPF na URL saiu, o `422 TRANSACTION_PAYLOAD_MISMATCH` e a paginação da busca de vouchers (tudo já no `docs/integracao-pdv.md`).
+- [x] [SQUAD-2] Issue #71, superfície HTTP e deploy (fatia 3 da fila da auditoria alinhada em 2026-11-30): spec `completed/GH-071-superficie-http-e-deploy.md`. SEC-19, SEC-17, ARQ-02, ARQ-03 e o resto da SEC-21.
+- [ ] [SQUAD-2] Avisar o squad (issue #71, fatia 3): o PostgreSQL do `docker compose` foi para `127.0.0.1:5433` (recriar o contêiner com `docker compose up -d`, trocar a porta no `.env` e no `TEST_POSTGRES_CONNECTION`); o `.env` só é lido da raiz do repositório (pasta do `VoucherCampaigns.slnx`); fora de `Development` a API exige `Database__Provider` e `Database__ConnectionString` e não migra na subida.
+- [ ] [SQUAD-2] Deploy (quando houver pipeline): rodar `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run <imagem> --migrate`) antes de subir a versão nova. SEC-13 e SEC-12 estão na GH-081 (`completed/`); o SEC-14 foi feito na GH-095.
+- [x] [SQUAD-2] GH-079, lote na lista de vigentes do PDV: spec `completed/GH-079-lote-na-lista-de-vigentes.md`. `GET /satellite/campaigns` voltou a listar a campanha em lote (a consulta do motor a excluía), com `batch: true` e sem `requiredAttributes` nem `historyWindows`.
+- [ ] [SQUAD-2] Avisar o PDV: `GET /satellite/campaigns` ganhou `batch` (verdadeiro na campanha em lote, que não concede na compra). Guia em `docs/integracao-pdv.md` (PR #86).
+- [x] [SQUAD-2] Issue #71, QUA-01 e PERF-04 (fatia 4 da fila da auditoria): spec `completed/GH-071-cadastro-de-app-e-codigo-de-produto.md`.
+  - Cadastro de aplicação satélite valida a rede (`422 SATELLITE_APP_NETWORK_NOT_FOUND` / `_INACTIVE`).
+  - O `clientId` repetido é decidido pelo índice único (`422`, não mais `500` em pedidos simultâneos).
+  - Busca por código de produto pela coluna nova `products.normalized_code`, indexada (migração `ProductNormalizedCode`).
+- [ ] [SQUAD-2] Avisar o frontend (issue #71, QUA-01): `POST /satellite/apps` pode responder `422 SATELLITE_APP_NETWORK_NOT_FOUND` ou `SATELLITE_APP_NETWORK_INACTIVE` (o seletor já só oferece redes existentes).
+- [x] [SQUAD-2] Grupo 1, sessão e login: specs `completed/GH-080-sessao-cookie-logout-chave-satelite.md` e `completed/GH-082-timing-e-log-de-login.md`. Cookie `vc_session`, logout com `jti`, chave do satélite distinta, PBKDF2 dummy no e-mail inexistente (SEC-10) e logs de login/logout (SEC-22). Portal: US-045.
+- [ ] [SQUAD-2] Troca de senha (GH-084/085, se existirem) e bloqueio por e-mail (PA-8 da GH-066) continuam fora do Grupo 1.
 - [x] [SQUAD-2] Issue #71, QUA-02 (fatia 4 da fila da auditoria): spec `completed/GH-071-conflito-de-gravacao.md`. No conflito de índice único, `TrySaveChangesAsync` da concessão e do resgate limpa o contexto, e a gravação seguinte não reinsere a tentativa perdida (antes: `500` raro).
 - [x] [SQUAD-2] Issue #77 (tags de campanha, parte do backend): spec `completed/GH-077-tags-de-campanha.md`. A escolha entre lista fechada e texto livre ainda depende do PO (PA-1); a spec segue a lista fechada por rede.
 - [ ] [SQUAD-2] Avisar o frontend (issue #77): cadastro em `/api/v1/campaign-tags` (administrador), `PUT /campaigns/{id}/tags` (até 5, em qualquer status), `tags` no `CampaignResponse` e o filtro `GET /campaigns?tagId=`.
@@ -22,6 +52,8 @@
 - [ ] [SQUAD-2] Avisar o frontend (issue #75): `GET /api/v1/eligibility/criteria` traz os tipos de critério, campos, limites e os atributos do satélite, para montar o formulário do público restrito; categoria inexistente no critério "comprou a categoria" passa de `400` para `422 CAMPAIGN_AUDIENCE_CATEGORY_NOT_FOUND`, com `field`. Levar ao Bruno ou ao PO a diferença entre lista de CPFs do público e grupos de clientes (PA-1 da spec).
 - [x] [SQUAD-2] GH-072 grupos de clientes: CRUD em `/api/v1/customer-groups`, membros, prévia da união, `PUT /campaigns/{id}/customer-groups` e teto no `Submit`. Spec `completed/GH-072-grupos-de-clientes.md`. Commit `d493767` na `staging`. A emissão ficou para a GH-079.
 - [ ] [SQUAD-2] Abrir PR de GH-072 (`staging`) para a remota. O portal já consome as rotas (US-030): listar sem `activeOnly`, membros no `PUT`, reativar com `isActive: true`.
+- [x] [SQUAD-2] Issue #78 (documentação da conexão do PDV): guia `docs/integracao-pdv.md`, com credencial, token, fluxo da venda, consultas, erros, novas tentativas, campanhas em lote e roteiro de homologação. Exemplos tirados da API real. PR #86, depois do PR #92 (campanha em lote na lista de vigentes, com o campo `batch` que o guia descreve).
+- [ ] [SQUAD-2] Enviar o guia `docs/integracao-pdv.md` ao time do PDV e combinar os pontos da seção 11 (endereços de homologação e produção, loja pelo código, CPF, retirada da rota antiga).
 - [x] [SQUAD-2] Emissão do lote na virada da vigência: `BatchIssuanceService` e `IBatchIssuer`. Spec `completed/GH-079-emissao-do-lote.md`. Conferido na API local (campanha aprovada antes do início; os vouchers nasceram na virada).
 - [x] [SQUAD-2] Issue #50 / EP-03 (fatias 1–4): consulta de vouchers e histórico no portal, contadores redeemed/expired na campanha, relatórios overview/catalog e leitura de `audit_entries`. Specs em `completed/GH-050-*`, `US-03.1-*`, `US-03.4-*`. Branch `feat/EP-03-acompanhamento-portal` (`8a28bef`).
 - [ ] [SQUAD-2] Abrir PR de `feat/EP-03-acompanhamento-portal` para `staging` e mesclar (entrega do MVP de acompanhamento).
@@ -95,6 +127,29 @@
 
 ## ✅ Últimas Entregas Concluídas
 
+- **Grupo 1, sessão (2026-12-06).** Specs `completed/GH-080-sessao-cookie-logout-chave-satelite.md` e `completed/GH-082-timing-e-log-de-login.md`. Cookie `vc_session`, logout com `jti`, SEC-10 (PBKDF2 dummy) e SEC-22 (logs). Portal: US-045.
+- **Issue #95 QUA-07 (2026-12-06).** Spec `completed/GH-095-qua-07-aliases-satelite.md`. Os records das apps satélite não expõem mais `Active` nem `NewSecret`; o JSON fica com `isActive` e `clientSecret`.
+- **Endurecimento, Grupo 2 (2026-12-07).** Spec `completed/GH-081-endurecimento-grupo-2-producao.md`. Fatias 1–3 e F-25 no repositório; SEC-09, CSP do host e `AllowedHosts` reais ficam para o primeiro deploy. Portal: US-044.
+  - **API:** `Api/Security/ProductionHardeningExtensions.cs` (`AddProductionHardening` / `UseProductionHardening`, ligado no `Program.cs` junto com `--migrate`): Forwarded Headers só de proxies em `Hosting:ForwardedHeaders`, HSTS fora de Development, cabeçalhos de segurança, `AllowedHosts: *` recusado fora de Development e Testing, valor `nao-usar-em-producao` em `Auth` recusado fora de Development, sem cabeçalho `Server`.
+  - **Repositório:** `appsettings.Development.json` fora do publish, `.dockerignore`, `.gitleaks.toml`, `.github/dependabot.yml`, `.github/workflows/security.yml` e job `ci-postgres` no `standard.yml`.
+  - **Testes:** `Hardening/ProductionHardeningTests.cs` (TestServer, sem banco); `SeedEnvironmentTests` ganhou `AllowedHosts=localhost` nas configurações de Production.
+  - **SEC-05:** `DatabaseSatelliteTokenRateLimiter` na tabela `satellite_token_attempts`; a interface devolve `LockoutRemainingAsync` para o `Retry-After`.
+- **Issue #71: superfície HTTP e deploy (2026-11-30).** Spec `completed/GH-071-superficie-http-e-deploy.md`, fatia 3 da fila da auditoria.
+  - **SEC-19:** o PostgreSQL do `docker compose` publica só em `127.0.0.1:5433`.
+  - **SEC-17:** `.dockerignore` novo. O `Dockerfile` restaura numa camada só com os projetos, copia só `src/` e roda com o usuário sem privilégio da imagem (`$APP_UID`).
+  - **ARQ-02:** migração automática só em `Development`. Nos outros ambientes, `--migrate` aplica as migrações e encerra.
+  - **ARQ-03:** o SQLite padrão saiu do `appsettings.json` para o `appsettings.Development.json`. Fora de `Development`, a API não sobe sem banco configurado.
+  - **SEC-21 (resto):** sem `Env.TraversePath()`; só o `.env` da raiz do repositório (`LocalEnvFile`), nunca o de uma pasta acima dela.
+- **Issue #78: guia de integração do PDV (2026-11-30).** `docs/integracao-pdv.md`, para o time do PDV.
+  - Credencial, escopos, token (validade, renovação, derrubada e limites) e convenções da API.
+  - Fluxo da venda: concessão → verificação → resgate → cobrança → confirmação ou desfazimento, estorno; consultas e campanhas em lote.
+  - Tabelas de motivos e de códigos de erro, novas tentativas por idempotência, roteiro de homologação e pontos a combinar.
+  - Sem mudança de código. Os exemplos são respostas reais da API local.
+- **GH-079: campanha em lote na lista de vigentes do PDV (2026-11-30).** Spec `completed/GH-079-lote-na-lista-de-vigentes.md`. `GetApprovedCampaignsAsync` ganhou `includeBatch`: o motor passa `false` e a lista do satélite passa `true` e marca `batch`. O PR #85 (outra implementação do lote) foi fechado: vale a do #87.
+- **Issue #71: QUA-01 e PERF-04 (2026-11-30).** Spec `completed/GH-071-cadastro-de-app-e-codigo-de-produto.md`.
+  - O cadastro de aplicação satélite exige rede existente e ativa e grava pelo `ConstraintSave` (sem a conferência prévia do `clientId`).
+  - `Product.NormalizedCode` acompanha o `Code` pela própria entidade. `GetProductsByCodesAsync` compara essa coluna indexada em vez de `UPPER(code)`.
+  - A migração preenche os produtos existentes.
 - **GH-079: emissão do lote na virada da vigência (2026-11-30).** Spec `completed/GH-079-emissao-do-lote.md`.
   - **Job:** `BatchIssuanceService`, intervalo `Vouchers:BatchIssuanceSeconds` (padrão 60; `0` desliga; o `ApiFactory` desliga). O primeiro passo espera o intervalo inteiro. Lista as campanhas devidas e emite uma por escopo; falha de uma não para as outras.
   - **Quem entra:** só campanha com grupo, status gravado `Scheduled` ou `Active`, vigência já começada e saldo restante. CPFs = união distinta dos grupos **ativos** no momento da emissão. Quantidade = `perCustomerVoucherLimit`, parando no teto (`TryReserveAsync`).
@@ -211,7 +266,8 @@
 - **Sem refresh token:** o token expira em 60 min; refresh entra com a projeção local de usuários.
 - **Aplicações satélites (US-07.5):** client credentials com JWT de audiência própria e esquema `Satellite`. O token de usuário não abre rota de satélite, e vice-versa. Aplicação inativada vale até o token expirar (sem revogação nesta fase).
 - **Auditoria:** append-only pela trava do `AppDbContext` (`IAppendOnly`). Sem FK para a campanha, para o registro sobreviver a ela e apontar também para voucher.
-- **Banco local:** PostgreSQL 17 via `docker compose up -d`. O SQLite continua como padrão sem `.env`, para quem não tem Docker.
+- **Banco local:** PostgreSQL 17 via `docker compose up -d`, em `127.0.0.1:5433` (GH-071, SEC-19). O SQLite continua como padrão de `Development` sem `.env`, para quem não tem Docker.
+- **Migração e banco fora de Development (GH-071, 2026-11-30):** a API só migra na subida em `Development`; nos outros ambientes o deploy roda `--migrate` antes. Fora de `Development` não há banco padrão: sem `Database__Provider` e `Database__ConnectionString` a API não sobe.
 - **Supabase:** é PostgreSQL gerenciado; a troca é só de connection string (conexão direta ou Session pooler, `SSL Mode=Require`).
 - **Modelo de dados:** baseado em `requisitos.md` e nas telas de criação de campanha do frontend, porque o DER da issue #4 não está no repositório. Escopo da campanha em `campaign_scopes`: sem região e sem loja = rede inteira.
 - **Nomes `snake_case`:** convenção própria em `Persistence/SnakeCaseNaming.cs`, sem pacote novo. Os `CHECK`s usam esses nomes e funcionam em SQLite e PostgreSQL (o de benefício usa `CAST(... AS REAL)` porque o SQLite grava decimal como texto).

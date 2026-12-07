@@ -1,6 +1,6 @@
 # 📋 Especificação Técnica: GH-061 - Cancelar campanha e invalidar os vouchers não utilizados (RN10, US-05.5)
 
-> Status: In Progress (decisões D-1 a D-16 aprovadas pelo usuário em 2026-11-13, como propostas; PA-1 a PA-6 debatidos e mantidos fora, agrupados na issue #62 para validação)
+> Status: Completed (issue #61 fechada; PR #63. Decisões D-1 a D-16 aprovadas pelo usuário em 2026-11-13, como propostas; PA-1 a PA-6 debatidos e mantidos fora, agrupados na issue #62 para validação)
 > História de Usuário Relacionada: US-01.8 (EP-01), cenários 3 e 5; US-05.5 (EP-05), cenários 2 e 3. Fecha o PA-1 da spec `GH-049` e o PA-13 da `GH-045`. Issue #61.
 > Responsável: @iagovrocha
 > Data: 2026-11-13

@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using VoucherCampaigns.Api.Authentication;
 using VoucherCampaigns.Api.Errors;
 using VoucherCampaigns.Application.Authentication;
+using VoucherCampaigns.Infrastructure.Authentication;
 
 namespace VoucherCampaigns.Api.Controllers;
 
@@ -14,7 +15,8 @@ namespace VoucherCampaigns.Api.Controllers;
 public class AuthController(
     IAuthService authService,
     ITokenRevocation revocation,
-    IWebHostEnvironment environment) : ControllerBase
+    IWebHostEnvironment environment,
+    ILogger<AuthController> logger) : ControllerBase
 {
     /// <summary>Valida e-mail e senha contra a tabela users e grava a sessão no cookie.</summary>
     [AllowAnonymous]
@@ -52,6 +54,7 @@ public class AuthController(
         }
 
         SessionCookie.Clear(Response, environment);
+        logger.LogInformation(AuthLogEvents.Logout, "Logout {UserId}", User.FindFirst(AuthClaimTypes.UserId)?.Value);
         return NoContent();
     }
 

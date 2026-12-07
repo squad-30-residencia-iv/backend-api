@@ -31,6 +31,7 @@ public class CampaignService(
     ICustomerGroupRepository customerGroupStore,
     ICampaignTagRepository campaignTags,
     IBatchIssuer batchIssuer,
+    ICampaignVersionPrecondition versionPrecondition,
     TimeProvider timeProvider) : ICampaignService
 {
     public async Task<CampaignResponse> CreateAsync(CreateCampaignRequest request, CancellationToken cancellationToken)
@@ -101,8 +102,8 @@ public class CampaignService(
         var campaign = await campaigns.FindByIdAsync(id, cancellationToken)
             ?? throw new ResourceNotFoundException(CampaignContract.CampaignNotFound);
 
-        // A rede só é conhecida depois de carregar a campanha (US-02.5, cenário 3).
-        NetworkScope.Ensure(currentUser, campaign.NetworkId);
+        // A rede só é conhecida depois de carregar a campanha (US-02.5, cenário 3); a de outra rede responde 404 (GH-095, SEC-14).
+        NetworkScope.EnsureVisible(currentUser, campaign.NetworkId, () => new ResourceNotFoundException(CampaignContract.CampaignNotFound));
 
         return await RespondAsync(campaign, campaign.Network!, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
     }
@@ -358,7 +359,7 @@ public class CampaignService(
         var source = await campaigns.FindByIdAsync(id, cancellationToken)
             ?? throw new ResourceNotFoundException(CampaignContract.CampaignNotFound);
 
-        NetworkScope.Ensure(currentUser, source.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, source.NetworkId, () => new ResourceNotFoundException(CampaignContract.CampaignNotFound));
 
         // A lista de clientes específicos não vem na leitura comum (D-18).
         foreach (var document in await campaigns.GetEligibleDocumentsAsync(source.Id, cancellationToken))
@@ -480,7 +481,7 @@ public class CampaignService(
         var campaign = await campaigns.FindByIdAsync(id, cancellationToken)
             ?? throw new ResourceNotFoundException(CampaignContract.CampaignNotFound);
 
-        NetworkScope.Ensure(currentUser, campaign.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, campaign.NetworkId, () => new ResourceNotFoundException(CampaignContract.CampaignNotFound));
 
         var (total, documents) = await campaigns.GetEligibleDocumentsPageAsync(id, (number - 1) * size, size, cancellationToken);
         return new EligibleCustomersResponse(number, size, total, documents);
@@ -497,7 +498,7 @@ public class CampaignService(
         var campaign = await campaigns.FindByIdAsync(id, cancellationToken)
             ?? throw new ResourceNotFoundException(CampaignContract.CampaignNotFound);
 
-        NetworkScope.Ensure(currentUser, campaign.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, campaign.NetworkId, () => new ResourceNotFoundException(CampaignContract.CampaignNotFound));
 
         // "Todos os clientes" é elegível sem avaliar critérios (US-04.2 cenário 3).
         if (campaign.AudienceType != CampaignAudienceType.Restricted)
@@ -1367,17 +1368,27 @@ public class CampaignService(
         return await RespondAsync(stored, stored.Network!, utcNow, cancellationToken);
     }
 
-    /// <summary>Campanha existente (404) e da rede do usuário (403).</summary>
+    /// <summary>
+    /// Campanha existente e da rede do usuário (404 nos dois casos, spec GH-095, SEC-14) e, com <c>If-Match</c>, na versão
+    /// informada (412; spec GH-097, ARQ-01). Só as escritas passam por aqui; a trava de <see cref="SaveGuardedAsync"/> cobre
+    /// o que mudar depois.
+    /// </summary>
     private async Task<Campaign> RequireExistingAsync(Guid id, CancellationToken cancellationToken)
     {
         var campaign = await campaigns.FindForUpdateAsync(id, cancellationToken)
             ?? throw new ResourceNotFoundException(CampaignContract.CampaignNotFound);
 
-        NetworkScope.Ensure(currentUser, campaign.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, campaign.NetworkId, () => new ResourceNotFoundException(CampaignContract.CampaignNotFound));
+
+        if (versionPrecondition.ExpectedVersion is { } expected && expected != campaign.Version)
+        {
+            throw new PreconditionFailedException(CampaignErrors.VersionMismatchCode, CampaignErrors.VersionMismatchMessage);
+        }
+
         return campaign;
     }
 
-    /// <summary>Campanha existente (404), da rede do usuário (403) e em rascunho (422), nessa ordem.</summary>
+    /// <summary>Campanha existente e da rede do usuário (404) e em rascunho (422), nessa ordem.</summary>
     private async Task<Campaign> RequireForUpdateAsync(Guid id, CancellationToken cancellationToken)
     {
         var campaign = await RequireExistingAsync(id, cancellationToken);
@@ -1701,7 +1712,8 @@ public class CampaignService(
                 .Where(link => link.Tag is not null)
                 .OrderBy(link => link.Tag!.NormalizedName, StringComparer.Ordinal)
                 .Select(link => new CampaignTagRefResponse(link.TagId, link.Tag!.Name, link.Tag.IsActive))
-                .ToList());
+                .ToList(),
+            campaign.Version);
     }
 
     private static CampaignEligibilityResponse? MapEligibility(Campaign campaign) =>

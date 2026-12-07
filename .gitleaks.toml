@@ -1,0 +1,26 @@
+# SEC-07. Estende as regras padrão do gitleaks.
+title = "voucher-campaigns"
+
+[extend]
+useDefault = true
+
+# Marcadores e exemplos do repositório: a API recusa "nao-usar-em-producao" fora de Development,
+# appsettings.Development.json não vai para o publish nem para a imagem, e o restante é JWT
+# truncado de spec/PDV, placeholder do .env.example ou segredo inválido de teste.
+# Remova uma entrada se o time passar a guardar valor real nesse caminho.
+[allowlist]
+description = "Segredos de demonstração (Development, exemplos e testes)"
+paths = [
+  '''src/VoucherCampaigns\.Api/appsettings\.Development\.json''',
+  '''^\.env\.example$''',
+  '''^docs/integracao-pdv\.md$''',
+  '''^docs/specs/completed/US-02\.5-validar-escopo-de-atuacao\.md$''',
+  '''^tests/VoucherCampaigns\.IntegrationTests/SatelliteApps/SatelliteTokenRateLimitEndpointTests\.cs$''',
+]
+regexes = [
+  '''nao-usar-em-producao''',
+  '''troque-por-um-segredo-aleatorio''',
+  '''troque-por-uma-chave-aleatoria''',
+  '''segredo-errado-12345678901234567890123456789012''',
+  '''eyJhbGciOiJIUzI1NiIs''',
+]

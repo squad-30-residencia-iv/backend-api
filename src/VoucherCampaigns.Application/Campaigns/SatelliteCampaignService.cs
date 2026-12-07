@@ -13,6 +13,10 @@ namespace VoucherCampaigns.Application.Campaigns;
 /// <param name="HistoryWindows">Janelas, em dias, do histórico pedido pelos critérios. Sem limites nem CPFs: só o que mandar.</param>
 /// <param name="RedemptionTargets">Onde o voucher pode ser usado (spec GH-070, D-4); vazio = no alvo da concessão.</param>
 /// <param name="RedemptionWindows">Dias e horários do resgate no fuso da rede (spec GH-070, D-4); vazio = sempre.</param>
+/// <param name="Batch">
+/// Campanha em lote (spec GH-079): os vouchers são emitidos no início da vigência para os grupos de clientes e a compra
+/// não concede. O PDV só resgata; por isso a campanha não pede atributos nem histórico.
+/// </param>
 public record SatelliteCampaignResponse(
     Guid Id,
     string Name,
@@ -29,7 +33,8 @@ public record SatelliteCampaignResponse(
     IReadOnlyList<string> RequiredAttributes,
     IReadOnlyList<int> HistoryWindows,
     IReadOnlyList<RedemptionTargetResponse> RedemptionTargets,
-    IReadOnlyList<RedemptionWindowResponse> RedemptionWindows);
+    IReadOnlyList<RedemptionWindowResponse> RedemptionWindows,
+    bool Batch);
 
 public record SatelliteConditionResponse(string Type, decimal? MinAmount, int? MinQuantity, Guid? CategoryId, Guid? ProductId);
 
@@ -60,7 +65,8 @@ public class SatelliteCampaignService(IConcessionRepository concessions, ICurren
                 ?? throw new ResourceNotFoundException(ConcessionContract.EstablishmentNotFoundForList);
         }
 
-        var campaigns = await concessions.GetApprovedCampaignsAsync(app.NetworkId, utcNow, cancellationToken);
+        // A campanha em lote continua na lista: o PDV resgata os vouchers dela (spec GH-079, lote na lista de vigentes).
+        var campaigns = await concessions.GetApprovedCampaignsAsync(app.NetworkId, utcNow, includeBatch: true, cancellationToken);
 
         return campaigns
             .Where(campaign => campaign.EffectiveStatus(utcNow) == CampaignStatus.Active)
@@ -93,6 +99,8 @@ public class SatelliteCampaignService(IConcessionRepository concessions, ICurren
                 location.Select(scope => scope.ChannelType).Distinct().Order().Select(scopeChannel => scopeChannel.ToString()).ToList()))
             .ToList();
 
+        var isBatch = campaign.CustomerGroups.Count > 0;
+
         return new SatelliteCampaignResponse(
             campaign.Id,
             campaign.Name,
@@ -110,11 +118,15 @@ public class SatelliteCampaignService(IConcessionRepository concessions, ICurren
             campaign.MinPurchaseAmount,
             campaign.MaxPurchaseAmount,
             campaign.MaxUsesPerVoucher,
-            RequiredAttributes(campaign),
-            campaign.EligibilityCriteria.Where(criterion => criterion.WindowDays is not null)
-                .Select(criterion => criterion.WindowDays!.Value).Distinct().Order().ToList(),
+            // O lote não passa pela avaliação do público na concessão: não há o que mandar.
+            isBatch ? [] : RequiredAttributes(campaign),
+            isBatch
+                ? []
+                : campaign.EligibilityCriteria.Where(criterion => criterion.WindowDays is not null)
+                    .Select(criterion => criterion.WindowDays!.Value).Distinct().Order().ToList(),
             RedemptionRestrictionsMapper.Targets(campaign),
-            RedemptionRestrictionsMapper.Windows(campaign));
+            RedemptionRestrictionsMapper.Windows(campaign),
+            isBatch);
     }
 
     /// <summary>Nomes dos campos de <c>customer</c> na concessão (D-15), na ordem do contrato.</summary>

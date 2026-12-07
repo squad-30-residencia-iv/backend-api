@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -30,25 +31,28 @@ public class SatelliteController(ISatelliteTokenService tokenService) : Controll
         // O bloqueio é por clientId + IP (spec GH-071, D-2): errar o segredo de outra origem não trava o PDV legítimo.
         var origin = HttpContext.Connection.RemoteIpAddress?.ToString();
 
-        if (rateLimiter.IsLockedOut(clientId, origin))
+        if (await rateLimiter.LockoutRemainingAsync(clientId, origin, cancellationToken) is { } remaining)
         {
+            // Diz ao PDV quanto esperar (spec GH-095, QUA-05), como o limite por IP já faz.
+            Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+
             return ApiProblems.Result(
                 HttpContext,
                 StatusCodes.Status429TooManyRequests,
-                "SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED",
-                "Limite de tentativas excedido para este clientId. Aguarde alguns instantes antes de tentar novamente.");
+                ErrorCodes.SatelliteTokenLockedOut,
+                ApiProblems.SatelliteTokenLockedOutDetail);
         }
 
         var response = await tokenService.IssueAsync(request, cancellationToken);
 
         if (response is null)
         {
-            rateLimiter.RecordFailure(clientId, origin);
+            await rateLimiter.RecordFailureAsync(clientId, origin, cancellationToken);
             return ApiProblems.Result(
                 HttpContext, StatusCodes.Status401Unauthorized, ErrorCodes.InvalidClient, ApiProblems.InvalidClientDetail);
         }
 
-        rateLimiter.Reset(clientId, origin);
+        await rateLimiter.ResetAsync(clientId, origin, cancellationToken);
         return Ok(response);
     }
 

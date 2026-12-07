@@ -17,6 +17,7 @@ public class RedemptionConfiguration : IEntityTypeConfiguration<Redemption>
         builder.Property(redemption => redemption.Id).ValueGeneratedNever();
 
         builder.Property(redemption => redemption.TransactionId).HasMaxLength(100).IsRequired();
+        builder.Property(redemption => redemption.RequestHash).HasMaxLength(64);
         builder.Property(redemption => redemption.CustomerDocument).HasMaxLength(11).IsRequired();
         builder.Property(redemption => redemption.Channel).HasConversion<string>().HasMaxLength(20);
         builder.Property(redemption => redemption.Status).HasConversion<string>().HasMaxLength(20);

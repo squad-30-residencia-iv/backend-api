@@ -48,7 +48,7 @@ public record CampaignTagRefResponse(Guid Id, string Name, bool IsActive);
 
 public interface ICampaignTagRepository
 {
-    Task<IReadOnlyList<CampaignTag>> ListAsync(Guid networkId, bool? activeOnly, CancellationToken cancellationToken);
+    Task<PagedResult<CampaignTag>> ListAsync(Guid networkId, bool? activeOnly, PageRequest? paging, CancellationToken cancellationToken);
 
     /// <summary>Rastreada, para alteração.</summary>
     Task<CampaignTag?> FindAsync(Guid id, CancellationToken cancellationToken);
@@ -66,7 +66,7 @@ public interface ICampaignTagRepository
 
 public interface ICampaignTagService
 {
-    Task<IReadOnlyList<CampaignTagResponse>> ListAsync(Guid? networkId, bool? activeOnly, CancellationToken cancellationToken);
+    Task<PagedResult<CampaignTagResponse>> ListAsync(Guid? networkId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken);
 
     Task<CampaignTagResponse> GetAsync(Guid id, CancellationToken cancellationToken);
 
@@ -84,16 +84,18 @@ public class CampaignTagService(
     ICurrentUser currentUser,
     TimeProvider timeProvider) : ICampaignTagService
 {
-    public async Task<IReadOnlyList<CampaignTagResponse>> ListAsync(Guid? networkId, bool? activeOnly, CancellationToken cancellationToken)
+    public async Task<PagedResult<CampaignTagResponse>> ListAsync(
+        Guid? networkId, bool? activeOnly, int? page, int? pageSize, CancellationToken cancellationToken)
     {
+        var paging = PageRequest.Parse(page, pageSize);
         var scoped = InputValues.RequiredId(networkId, nameof(networkId), CampaignTagContract.NetworkRequired);
         NetworkScope.Ensure(currentUser, scoped);
         _ = await networks.FindByIdAsync(scoped, cancellationToken) ?? throw new ResourceNotFoundException(OrganizationContract.NetworkNotFound);
 
-        var items = await tags.ListAsync(scoped, activeOnly, cancellationToken);
-        var counts = await tags.CountCampaignsAsync(items.Select(item => item.Id).ToList(), cancellationToken);
+        var items = await tags.ListAsync(scoped, activeOnly, paging, cancellationToken);
+        var counts = await tags.CountCampaignsAsync(items.Items.Select(item => item.Id).ToList(), cancellationToken);
 
-        return items.Select(item => Map(item, counts.GetValueOrDefault(item.Id))).ToList();
+        return items.Map(item => Map(item, counts.GetValueOrDefault(item.Id)));
     }
 
     public async Task<CampaignTagResponse> GetAsync(Guid id, CancellationToken cancellationToken) =>
@@ -149,7 +151,7 @@ public class CampaignTagService(
     private async Task<CampaignTag> RequireAsync(Guid id, CancellationToken cancellationToken)
     {
         var tag = await tags.FindAsync(id, cancellationToken) ?? throw new ResourceNotFoundException(CampaignTagContract.NotFound);
-        NetworkScope.Ensure(currentUser, tag.NetworkId);
+        NetworkScope.EnsureVisible(currentUser, tag.NetworkId, () => new ResourceNotFoundException(CampaignTagContract.NotFound));
 
         return tag;
     }

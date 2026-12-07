@@ -1,5 +1,6 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.EntityFrameworkCore;
+using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Application.Vouchers;
 using VoucherCampaigns.Domain.Campaigns;
 using VoucherCampaigns.Domain.Common;
@@ -34,7 +35,8 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
         WithVoucher(context.Concessions.AsNoTracking())
             .FirstOrDefaultAsync(concession => concession.Id == id && concession.NetworkId == networkId, cancellationToken);
 
-    public async Task<IReadOnlyList<Campaign>> GetApprovedCampaignsAsync(Guid networkId, DateTime utcNow, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Campaign>> GetApprovedCampaignsAsync(
+        Guid networkId, DateTime utcNow, bool includeBatch, CancellationToken cancellationToken)
     {
         // O minuto do fim conta inteiro (D9): a campanha que termina às 23:59 ainda vale às 23:59:59 e sai às 00:00:00
         // (BusinessTime.HasPassed: agora >= fim + 1 minuto, ou seja, fim <= agora - 1 minuto).
@@ -45,8 +47,9 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
                 && MaybeInForce.Contains(campaign.Status)
                 && campaign.StartsAt <= utcNow
                 && campaign.EndsAt > endedBefore
-                && !campaign.CustomerGroups.Any())
+                && (includeBatch || !campaign.CustomerGroups.Any()))
             .Include(campaign => campaign.Network)
+            .Include(campaign => campaign.CustomerGroups)
             .Include(campaign => campaign.Items.OrderBy(item => item.Id))
             .Include(campaign => campaign.Conditions.OrderBy(condition => condition.Id))
             .Include(campaign => campaign.EligibilityCriteria.OrderBy(criterion => criterion.Id))
@@ -121,16 +124,20 @@ public class ConcessionRepository(AppDbContext context) : IConcessionRepository
                 && voucher.Status != VoucherStatus.Discarded,
                 cancellationToken);
 
-    public async Task<IReadOnlyList<Voucher>> GetCustomerVouchersAsync(
-        Guid networkId, string customerDocument, CancellationToken cancellationToken) =>
-        await context.Vouchers.AsNoTracking()
+    public Task<PagedResult<Voucher>> GetCustomerVouchersAsync(
+        Guid networkId, string customerDocument, VoucherStatus? status, DateTime utcNow, PageRequest? paging,
+        CancellationToken cancellationToken) =>
+        context.Vouchers.AsNoTracking()
             .Where(voucher => voucher.NetworkId == networkId && voucher.CustomerDocument == customerDocument)
+            .Where(status is { } effective
+                ? EffectiveStatusFilters.Voucher(effective, utcNow)
+                : EffectiveStatusFilters.NotDiscarded(utcNow))
             .Include(voucher => voucher.Campaign!).ThenInclude(campaign => campaign.Network)
             .Include(voucher => voucher.Item)
             .Include(voucher => voucher.Concession)
             .OrderByDescending(voucher => voucher.IssuedAt)
             .ThenByDescending(voucher => voucher.Id)
-            .ToListAsync(cancellationToken);
+            .ToPagedAsync(paging, cancellationToken);
 
     public async Task<IReadOnlyList<ExpiredReservation>> GetExpiredReservationsAsync(
         Guid? networkId, DateTime utcNow, CancellationToken cancellationToken) =>

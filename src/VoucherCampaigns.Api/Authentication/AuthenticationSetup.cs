@@ -3,7 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using VoucherCampaigns.Api.Campaigns;
 using VoucherCampaigns.Api.Errors;
+using VoucherCampaigns.Application.Campaigns;
 using VoucherCampaigns.Application.Authentication;
 using VoucherCampaigns.Infrastructure.Authentication;
 
@@ -40,6 +42,7 @@ public static class AuthenticationSetup
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddScoped<ICurrentSatelliteApp, HttpCurrentSatelliteApp>();
+        services.AddScoped<ICampaignVersionPrecondition, HttpCampaignVersionPrecondition>();
 
         return services;
     }

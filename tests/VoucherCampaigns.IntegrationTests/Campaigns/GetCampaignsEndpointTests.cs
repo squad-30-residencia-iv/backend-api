@@ -164,14 +164,14 @@ public class GetCampaignsEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task GetById_ForCampaignOfAnotherNetwork_ReturnsScopeForbidden()
+    public async Task GetById_ForCampaignOfAnotherNetwork_RespondsLikeAnUnknownCampaign()
     {
+        // Spec GH-095, SEC-14: o 403 confirmava que o id existe em outra rede.
         var otherNetworkId = await AddNetworkAsync("America/Sao_Paulo");
         var foreign = await CreateAsync(Client(networkId: otherNetworkId), otherNetworkId, "De outra rede");
 
-        var response = await Client().GetAsync($"{Route}/{foreign.Id}");
-
-        await AssertScopeForbiddenAsync(response);
+        await TestAuth.AssertHiddenAsync(await Client().GetAsync($"{Route}/{foreign.Id}"), CampaignContract.CampaignNotFound);
+        await TestAuth.AssertHiddenAsync(await Client().GetAsync($"{Route}/{Guid.NewGuid()}"), CampaignContract.CampaignNotFound);
     }
 
     [Fact]

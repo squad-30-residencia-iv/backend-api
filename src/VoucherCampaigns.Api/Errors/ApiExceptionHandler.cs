@@ -11,7 +11,7 @@ namespace VoucherCampaigns.Api.Errors;
 /// <summary>
 /// Converte exceções esperadas em ProblemDetails: regra de negócio → 422 com o código da regra;
 /// erro de contrato detectado no serviço → 400 VALIDATION_ERROR; recurso ausente → 404;
-/// rede fora do token → 403. As demais seguem para o 500 padrão.
+/// rede fora do token → 403; <c>If-Match</c> de outra versão → 412 (spec GH-097). As demais seguem para o 500 padrão.
 /// </summary>
 public class ApiExceptionHandler(IProblemDetailsService problemDetailsService, ProblemDetailsFactory problemDetailsFactory)
     : IExceptionHandler
@@ -23,6 +23,8 @@ public class ApiExceptionHandler(IProblemDetailsService problemDetailsService, P
             BusinessRuleException rule => WithExtensions(
                 ApiProblems.Create(httpContext, StatusCodes.Status422UnprocessableEntity, rule.Code, rule.Message), rule.Extensions),
             RequestValidationException validation => ValidationProblem(httpContext, validation),
+            PreconditionFailedException precondition => ApiProblems.Create(
+                httpContext, StatusCodes.Status412PreconditionFailed, precondition.Code, precondition.Message),
             ResourceNotFoundException notFound => ApiProblems.Create(
                 httpContext, StatusCodes.Status404NotFound, ErrorCodes.NotFound, notFound.Message),
             ScopeForbiddenException => ApiProblems.Create(

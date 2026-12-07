@@ -186,6 +186,10 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_at");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
+
                     b.Property<DateTime?>("VoucherValidUntil")
                         .HasColumnType("TEXT")
                         .HasColumnName("voucher_valid_until");
@@ -772,6 +776,12 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("name");
 
+                    b.Property<string>("NormalizedCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("normalized_code");
+
                     b.HasKey("Id")
                         .HasName("pk_products");
 
@@ -781,6 +791,9 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                     b.HasIndex("Code")
                         .IsUnique()
                         .HasDatabaseName("ix_products_code");
+
+                    b.HasIndex("NormalizedCode")
+                        .HasDatabaseName("ix_products_normalized_code");
 
                     b.ToTable("products", (string)null);
                 });
@@ -909,6 +922,38 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                         .HasDatabaseName("ix_satellite_apps_client_id");
 
                     b.ToTable("satellite_apps", (string)null);
+                });
+
+            modelBuilder.Entity("VoucherCampaigns.Domain.Identity.SatelliteTokenAttempt", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(160)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("key");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("failed_count");
+
+                    b.Property<DateTime>("FirstAttemptAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("first_attempt_at");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("locked_until");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Key")
+                        .HasName("pk_satellite_token_attempts");
+
+                    b.HasIndex("UpdatedAt")
+                        .HasDatabaseName("ix_satellite_token_attempts_updated_at");
+
+                    b.ToTable("satellite_token_attempts", (string)null);
                 });
 
             modelBuilder.Entity("VoucherCampaigns.Domain.Identity.User", b =>
@@ -1163,6 +1208,11 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("refused_campaign_id");
 
+                    b.Property<string>("RequestHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("request_hash");
+
                     b.Property<DateTime>("RequestedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("requested_at");
@@ -1250,6 +1300,11 @@ namespace VoucherCampaigns.Infrastructure.Migrations.Sqlite.Migrations
                     b.Property<DateTime>("RedeemedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("redeemed_at");
+
+                    b.Property<string>("RequestHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("request_hash");
 
                     b.Property<DateTime?>("ReversedAt")
                         .HasColumnType("TEXT")

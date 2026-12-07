@@ -7,6 +7,7 @@ using VoucherCampaigns.Application.Authentication;
 using VoucherCampaigns.Application.Campaigns;
 using VoucherCampaigns.Application.Customers;
 using VoucherCampaigns.Application.Dashboard;
+using VoucherCampaigns.Application.Identity;
 using VoucherCampaigns.Application.Ports;
 using VoucherCampaigns.Application.Reports;
 using VoucherCampaigns.Application.SystemStatus;
@@ -87,8 +88,9 @@ public static class DependencyInjection
         services.AddMemoryCache();
         services.AddScoped<ISatelliteAppStatus, SatelliteAppStatus>();
         services.AddScoped<ISatelliteTokenService, SatelliteTokenService>();
-        services.AddSingleton<ISatelliteTokenRateLimiter, SatelliteTokenRateLimiter>();
-        services.AddScoped<VoucherCampaigns.Application.Identity.ISatelliteAppManagementService, VoucherCampaigns.Infrastructure.Identity.SatelliteAppManagementService>();
+        services.AddScoped<ISatelliteTokenRateLimiter, DatabaseSatelliteTokenRateLimiter>();
+        services.AddScoped<ISatelliteAppRepository, SatelliteAppRepository>();
+        services.AddSingleton<ISatelliteSecretGenerator, SatelliteSecretGenerator>();
 
         return services;
     }

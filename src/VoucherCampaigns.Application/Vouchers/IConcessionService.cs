@@ -1,3 +1,5 @@
+using VoucherCampaigns.Application.Common;
+
 namespace VoucherCampaigns.Application.Vouchers;
 
 /// <summary>Motor de concessão (EP-04) exposto às aplicações satélites (US-07.2, US-07.4).</summary>
@@ -15,5 +17,6 @@ public interface IConcessionService
     Task<ConcessionResponse> GetAsync(Guid concessionId, CancellationToken cancellationToken);
 
     /// <summary>Vouchers do cliente na rede da aplicação, com o status efetivo (US-04.8, US-07.4).</summary>
-    Task<IReadOnlyList<VoucherResponse>> GetCustomerVouchersAsync(string document, string? status, CancellationToken cancellationToken);
+    Task<PagedResult<VoucherResponse>> GetCustomerVouchersAsync(
+        string document, string? status, int? page, int? pageSize, CancellationToken cancellationToken);
 }

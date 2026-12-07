@@ -9,6 +9,9 @@ public static class PasswordHasher
     private const int SaltSize = 16;
     private const int HashSize = 32;
 
+    /// <summary>Hash no mesmo formato dos usuários, só para o PBKDF2 correr quando o e-mail não existe (SEC-10).</summary>
+    public static readonly string DummyHash = Hash("nao-e-senha-de-usuario");
+
     public static string Hash(string password)
     {
         var salt = RandomNumberGenerator.GetBytes(SaltSize);

@@ -17,6 +17,12 @@ public class Concession
     /// <summary>Identificador único da transação, informado pelo satélite (PR-07).</summary>
     public string TransactionId { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Impressão (SHA-256) do pedido canônico (spec GH-097, SEC-23): a repetição da transação com outro pedido é recusada.
+    /// Nula nas concessões gravadas antes dela, que não são comparadas.
+    /// </summary>
+    public string? RequestHash { get; set; }
+
     /// <summary>CPF do cliente, só os 11 dígitos (decisão D4).</summary>
     public string CustomerDocument { get; set; } = string.Empty;
 

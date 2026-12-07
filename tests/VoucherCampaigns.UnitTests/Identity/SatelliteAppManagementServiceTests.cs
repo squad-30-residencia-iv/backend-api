@@ -4,8 +4,10 @@ using VoucherCampaigns.Application.Authentication;
 using VoucherCampaigns.Application.Common;
 using VoucherCampaigns.Application.Identity;
 using VoucherCampaigns.Domain.Common;
-using VoucherCampaigns.Infrastructure.Identity;
+using VoucherCampaigns.Domain.Organization;
+using VoucherCampaigns.Infrastructure.Authentication;
 using VoucherCampaigns.Infrastructure.Persistence;
+using VoucherCampaigns.Infrastructure.Persistence.Repositories;
 
 namespace VoucherCampaigns.UnitTests.Identity;
 
@@ -29,8 +31,13 @@ public class SatelliteAppManagementServiceTests : IDisposable
 
         _context = new AppDbContext(options);
         _context.Database.EnsureCreated();
+        // O cadastro exige a rede existente e ativa (spec GH-071, QUA-01).
+        _context.Networks.Add(new Network { Id = _networkId, Name = "Rede de teste" });
+        _context.SaveChanges();
 
-        _service = new SatelliteAppManagementService(_context, _timeProvider, _appStatus);
+        // O serviço fica na Application e fala com as portas (spec GH-095, QUA-04); aqui, as implementações reais em SQLite.
+        _service = new SatelliteAppManagementService(
+            new SatelliteAppRepository(_context), new SatelliteSecretGenerator(), _timeProvider, _appStatus);
     }
 
     public void Dispose()
@@ -58,7 +65,6 @@ public class SatelliteAppManagementServiceTests : IDisposable
         Assert.Equal("pdv-001", response.App.ClientId);
         Assert.Equal(_networkId, response.App.NetworkId);
         Assert.True(response.App.IsActive);
-        Assert.True(response.App.Active);
         Assert.Contains(SatelliteScopes.ReadCampaigns, response.App.Scopes);
         Assert.Contains(SatelliteScopes.RedeemVouchers, response.App.Scopes);
 
@@ -77,7 +83,32 @@ public class SatelliteAppManagementServiceTests : IDisposable
         var exception = await Assert.ThrowsAsync<BusinessRuleException>(() =>
             _service.CreateAsync(request2, CancellationToken.None));
 
-        Assert.Equal(SatelliteAppManagementService.ClientIdTakenCode, exception.Code);
+        Assert.Equal(SatelliteAppErrors.ClientIdTakenCode, exception.Code);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithUnknownNetwork_ThrowsNetworkNotFound()
+    {
+        var request = new CreateSatelliteAppRequest("App", "pdv-sem-rede", Guid.NewGuid(), [SatelliteScopes.ReadCampaigns]);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CreateAsync(request, CancellationToken.None));
+
+        Assert.Equal(SatelliteAppErrors.NetworkNotFoundCode, exception.Code);
+        Assert.False(await _context.SatelliteApps.AnyAsync());
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithInactiveNetwork_ThrowsNetworkInactive()
+    {
+        var inactive = new Network { Name = "Rede inativa", IsActive = false };
+        _context.Networks.Add(inactive);
+        await _context.SaveChangesAsync();
+        var request = new CreateSatelliteAppRequest("App", "pdv-rede-inativa", inactive.Id, [SatelliteScopes.ReadCampaigns]);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CreateAsync(request, CancellationToken.None));
+
+        Assert.Equal(SatelliteAppErrors.NetworkInactiveCode, exception.Code);
+        Assert.False(await _context.SatelliteApps.AnyAsync());
     }
 
     [Theory]
@@ -87,8 +118,12 @@ public class SatelliteAppManagementServiceTests : IDisposable
     {
         var request = new CreateSatelliteAppRequest(name, "pdv-01", _networkId, [SatelliteScopes.ReadCampaigns]);
 
-        await Assert.ThrowsAsync<RequestValidationException>(() =>
+        var exception = await Assert.ThrowsAsync<RequestValidationException>(() =>
             _service.CreateAsync(request, CancellationToken.None));
+
+        // Campo em PascalCase, como no resto da API (spec GH-095, D-4).
+        Assert.Equal("Name", exception.Field);
+        Assert.Equal(SatelliteAppContract.NameRequired, exception.Message);
     }
 
     [Fact]
@@ -96,8 +131,10 @@ public class SatelliteAppManagementServiceTests : IDisposable
     {
         var request = new CreateSatelliteAppRequest("App", "pdv-01", Guid.Empty, [SatelliteScopes.ReadCampaigns]);
 
-        await Assert.ThrowsAsync<RequestValidationException>(() =>
+        var exception = await Assert.ThrowsAsync<RequestValidationException>(() =>
             _service.CreateAsync(request, CancellationToken.None));
+
+        Assert.Equal("NetworkId", exception.Field);
     }
 
     [Fact]
@@ -105,21 +142,40 @@ public class SatelliteAppManagementServiceTests : IDisposable
     {
         var request = new CreateSatelliteAppRequest("App", "pdv-01", _networkId, ["unknown:scope"]);
 
-        await Assert.ThrowsAsync<RequestValidationException>(() =>
+        var exception = await Assert.ThrowsAsync<RequestValidationException>(() =>
             _service.CreateAsync(request, CancellationToken.None));
+
+        Assert.Equal("Scopes", exception.Field);
+        Assert.Equal(SatelliteAppContract.ScopeInvalid, exception.Message);
+    }
+
+    [Fact]
+    public async Task UnknownApp_RespondsNotFound_OnReadAndOnEveryChange()
+    {
+        var unknown = Guid.NewGuid();
+
+        await Assert.ThrowsAsync<ResourceNotFoundException>(() => _service.GetByIdAsync(unknown, CancellationToken.None));
+        await Assert.ThrowsAsync<ResourceNotFoundException>(() =>
+            _service.UpdateAsync(unknown, new("Nome", [SatelliteScopes.ReadCampaigns]), CancellationToken.None));
+        await Assert.ThrowsAsync<ResourceNotFoundException>(() => _service.DeactivateAsync(unknown, CancellationToken.None));
+        await Assert.ThrowsAsync<ResourceNotFoundException>(() => _service.RotateSecretAsync(unknown, CancellationToken.None));
+        Assert.Empty(_appStatus.Forgotten);
     }
 
     [Fact]
     public async Task GetByNetworkAsync_ReturnsOnlyAppsOfGivenNetwork()
     {
         var otherNetwork = Guid.NewGuid();
+        _context.Networks.Add(new Network { Id = otherNetwork, Name = "Outra rede" });
+        await _context.SaveChangesAsync();
         await _service.CreateAsync(new("App 1", "app-1", _networkId, [SatelliteScopes.ReadCampaigns]), CancellationToken.None);
         await _service.CreateAsync(new("App 2", "app-2", otherNetwork, [SatelliteScopes.ReadCampaigns]), CancellationToken.None);
 
-        var list = await _service.GetByNetworkAsync(_networkId, CancellationToken.None);
+        var list = await _service.GetByNetworkAsync(_networkId, null, null, CancellationToken.None);
 
-        var single = Assert.Single(list);
+        var single = Assert.Single(list.Items);
         Assert.Equal("app-1", single.ClientId);
+        Assert.Equal(1, list.Total);
     }
 
     [Fact]
@@ -150,7 +206,6 @@ public class SatelliteAppManagementServiceTests : IDisposable
         var deactivated = await _service.DeactivateAsync(created.App.Id, CancellationToken.None);
 
         Assert.False(deactivated.IsActive);
-        Assert.False(deactivated.Active);
 
         var stored = await _context.SatelliteApps.FindAsync(created.App.Id);
         Assert.False(stored!.IsActive);

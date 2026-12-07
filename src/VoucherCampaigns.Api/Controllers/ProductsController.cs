@@ -18,8 +18,12 @@ public class ProductsController(IProductService productService) : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     public async Task<ActionResult<IReadOnlyList<ProductResponse>>> GetAll(
-        [FromQuery] Guid? categoryId, [FromQuery] bool? activeOnly, CancellationToken cancellationToken) =>
-        Ok(await productService.GetAllAsync(categoryId, activeOnly, cancellationToken));
+        [FromQuery] Guid? categoryId,
+        [FromQuery] bool? activeOnly,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken) =>
+        this.OkPage(await productService.GetAllAsync(categoryId, activeOnly, page, pageSize, cancellationToken));
 
     [HttpGet("{id:guid}")]
     [ProducesResponseType<ProductResponse>(StatusCodes.Status200OK)]

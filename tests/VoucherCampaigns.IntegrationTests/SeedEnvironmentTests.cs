@@ -13,6 +13,8 @@ public class SeedEnvironmentTests
 {
     private static readonly Dictionary<string, string?> ProductionSettings = new()
     {
+        // Fora de Development AllowedHosts não pode ser "*" (spec GH-081); o cliente de teste chama "localhost".
+        ["AllowedHosts"] = "localhost",
         // Fora de Development não há chave local; sem ela a API não inicia.
         ["Auth:Jwt:SigningKey"] = "chave-de-teste-com-mais-de-trinta-e-dois-caracteres",
         ["Auth:Satellite:SigningKey"] = "chave-de-satelite-de-teste-com-mais-de-trinta-e-dois"
@@ -70,6 +72,12 @@ public class SeedEnvironmentTests
 
         try
         {
+            // Fora de Development a API não migra na subida (spec GH-071, ARQ-02): o banco chega migrado, como no deploy.
+            using (var migration = ApiFactory.For("Sqlite", connectionString, seedDemoData: "false"))
+            {
+                migration.CreateClient();
+            }
+
             using var root = ApiFactory.For("Sqlite", connectionString, settings: ProductionSettings);
             using var production = root.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
 
@@ -84,8 +92,8 @@ public class SeedEnvironmentTests
         }
     }
 
-    // Lacuna conhecida: com SeedDemoData=true a API ainda semeia fora de Development.
-    [Fact(Skip = "SeedDemoData=true ainda semeia em Production; o teste volta quando o seed respeitar o ambiente.")]
+    // Lacuna conhecida: com SeedDemoData=true o `--migrate` ainda semeia fora de Development (a subida já não migra nem semeia).
+    [Fact(Skip = "SeedDemoData=true ainda semeia em Production pelo --migrate; o teste volta quando o seed respeitar o ambiente.")]
     public async Task Seed_InProductionWithSeedEnabled_DoesNotCreateData()
     {
         var connectionString = ApiFactory.NewSqliteConnectionString();

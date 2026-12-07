@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using VoucherCampaigns.Application.Authentication;
+using VoucherCampaigns.Application.Campaigns;
 using VoucherCampaigns.Application.Dashboard;
 using VoucherCampaigns.Infrastructure.Persistence.Seed;
 using VoucherCampaigns.IntegrationTests.Authentication;
@@ -178,8 +179,9 @@ public class DashboardEndpointTests : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.Forbidden, (await admin.GetAsync($"{DashboardRoute}?networkId={DemoDataSeeder.NetworkId}")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await otherNetwork.GetAsync($"{DashboardRoute}?networkId={DemoDataSeeder.NetworkId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await otherNetwork.GetAsync($"{ReadyCampaign.Route}/{scenario.CampaignId}/dashboard")).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await otherNetwork.GetAsync($"{ReadyCampaign.Route}/{scenario.CampaignId}/audit")).StatusCode);
+        // Campanha de outra rede responde como inexistente (spec GH-095, SEC-14).
+        await TestAuth.AssertHiddenAsync(await otherNetwork.GetAsync($"{ReadyCampaign.Route}/{scenario.CampaignId}/dashboard"), CampaignContract.CampaignNotFound);
+        await TestAuth.AssertHiddenAsync(await otherNetwork.GetAsync($"{ReadyCampaign.Route}/{scenario.CampaignId}/audit"), CampaignContract.CampaignNotFound);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"{DashboardRoute}?networkId={DemoDataSeeder.NetworkId}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await User(_factory, Roles.Gestor).GetAsync($"{ReadyCampaign.Route}/{scenario.CampaignId}/dashboard")).StatusCode);
     }

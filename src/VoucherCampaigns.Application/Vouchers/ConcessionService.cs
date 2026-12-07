@@ -31,6 +31,7 @@ public class ConcessionService(
     public async Task<ConcessionResponse> GrantAsync(ConcessionRequest request, CancellationToken cancellationToken)
     {
         var input = PurchaseParsing.Parse(request);
+        var requestHash = PurchaseFingerprint.ForConcession(input, request.CustomerPurchaseCount);
         var networkId = app.NetworkId;
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
 
@@ -41,7 +42,7 @@ public class ConcessionService(
 
         if (existing is not null)
         {
-            return Map(existing, utcNow);
+            return Replay(existing, requestHash, utcNow);
         }
 
         // Atributos do público só depois da idempotência: a repetição devolve a decisão original, mesmo com outros atributos (GH-047).
@@ -51,7 +52,7 @@ public class ConcessionService(
         await releaser.ReleaseExpiredAsync(networkId, utcNow, cancellationToken);
 
         var purchase = await PurchaseParsing.ResolveAsync(catalog, input, request.CustomerPurchaseCount, cancellationToken);
-        var candidates = (await concessions.GetApprovedCampaignsAsync(networkId, utcNow, cancellationToken))
+        var candidates = (await concessions.GetApprovedCampaignsAsync(networkId, utcNow, includeBatch: false, cancellationToken))
             .Where(campaign => campaign.IsInScope(establishment, input.Channel))
             .ToList();
         var customerVouchers = await concessions.CountCustomerVouchersAsync(networkId, input.Document, cancellationToken);
@@ -91,7 +92,7 @@ public class ConcessionService(
                 continue;
             }
 
-            var concession = NewConcession(input, purchase, networkId, utcNow);
+            var concession = NewConcession(input, purchase, requestHash, networkId, utcNow);
             concession.Status = ConcessionStatus.Provisional;
             concession.ReservedUntil = utcNow.AddMinutes(options.ReservationMinutes);
 
@@ -151,10 +152,10 @@ public class ConcessionService(
 
         if (replayed is not null)
         {
-            return Map(replayed, utcNow);
+            return Replay(replayed, requestHash, utcNow);
         }
 
-        var refused = NewConcession(input, purchase, networkId, utcNow);
+        var refused = NewConcession(input, purchase, requestHash, networkId, utcNow);
         refused.Status = ConcessionStatus.NotGranted;
         refused.Refusal = refusal ?? ConcessionRefusal.NoCampaignMatched;
         refused.RefusedCampaignId = refusedCampaignId;
@@ -177,7 +178,7 @@ public class ConcessionService(
             replayed = await concessions.FindByTransactionAsync(networkId, input.TransactionId, cancellationToken)
                 ?? throw new InvalidOperationException("A concessão repetida não foi encontrada depois do conflito.");
 
-            return Map(replayed, utcNow);
+            return Replay(replayed, requestHash, utcNow);
         }
 
         return Map(refused, utcNow);
@@ -296,20 +297,18 @@ public class ConcessionService(
     public async Task<ConcessionResponse> GetAsync(Guid concessionId, CancellationToken cancellationToken) =>
         Map(await RequireConcessionAsync(concessionId, cancellationToken), timeProvider.GetUtcNow().UtcDateTime);
 
-    public async Task<IReadOnlyList<VoucherResponse>> GetCustomerVouchersAsync(
-        string document, string? status, CancellationToken cancellationToken)
+    public async Task<PagedResult<VoucherResponse>> GetCustomerVouchersAsync(
+        string document, string? status, int? page, int? pageSize, CancellationToken cancellationToken)
     {
         var normalized = PurchaseParsing.ParseDocument(document, "document");
         var filter = ParseStatusFilter(status);
+        var paging = PageRequest.Parse(page, pageSize);
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
 
-        var vouchers = await concessions.GetCustomerVouchersAsync(app.NetworkId, normalized, cancellationToken);
+        // O status efetivo vai para o SQL (spec GH-097, PERF-03): o total e a página batem com o filtro.
+        var vouchers = await concessions.GetCustomerVouchersAsync(app.NetworkId, normalized, filter, utcNow, paging, cancellationToken);
 
-        return vouchers
-            .Select(voucher => (Voucher: voucher, Status: voucher.EffectiveStatus(utcNow)))
-            .Where(entry => filter is null ? entry.Status != VoucherStatus.Discarded : entry.Status == filter)
-            .Select(entry => VoucherMapper.Map(entry.Voucher, utcNow))
-            .ToList();
+        return vouchers.Map(voucher => VoucherMapper.Map(voucher, utcNow));
     }
 
     /// <summary>
@@ -350,12 +349,21 @@ public class ConcessionService(
         await concessions.FindByIdAsync(concessionId, app.NetworkId, cancellationToken)
             ?? throw new ResourceNotFoundException(ConcessionContract.ConcessionNotFound);
 
-    private Concession NewConcession(ParsedPurchase input, Purchase purchase, Guid networkId, DateTime utcNow) => new()
+    /// <summary>Repetição da transação (PR-07): devolve a decisão original, só com o mesmo pedido (spec GH-097, SEC-23).</summary>
+    private static ConcessionResponse Replay(Concession existing, string requestHash, DateTime utcNow)
+    {
+        PurchaseFingerprint.EnsureSame(existing.RequestHash, requestHash);
+
+        return Map(existing, utcNow);
+    }
+
+    private Concession NewConcession(ParsedPurchase input, Purchase purchase, string requestHash, Guid networkId, DateTime utcNow) => new()
     {
         Id = Guid.CreateVersion7(new DateTimeOffset(utcNow)),
         NetworkId = networkId,
         SatelliteAppId = app.ApplicationId,
         TransactionId = input.TransactionId,
+        RequestHash = requestHash,
         CustomerDocument = input.Document,
         EstablishmentId = input.EstablishmentId,
         Channel = input.Channel,

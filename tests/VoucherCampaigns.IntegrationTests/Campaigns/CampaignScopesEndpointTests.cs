@@ -152,14 +152,14 @@ public class CampaignScopesEndpointTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Put_FromAnotherNetwork_ReturnsForbidden()
+    public async Task Put_FromAnotherNetwork_ReturnsNotFound()
     {
         var id = await CreateDraftAsync();
 
         var response = await Client(TestAuth.OtherNetworkId).PutAsJsonAsync(
             $"{Route}/{id}/scopes", new { scopes = new[] { new { channels = new[] { "Physical" } } } });
 
-        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        await TestAuth.AssertHiddenAsync(response, CampaignContract.CampaignNotFound);
     }
 
     [Fact]

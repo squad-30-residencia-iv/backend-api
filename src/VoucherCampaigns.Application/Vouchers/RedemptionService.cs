@@ -60,13 +60,12 @@ public class RedemptionService(
     {
         var voucherId = InputValues.RequiredId(request.VoucherId, nameof(request.VoucherId), RedemptionContract.VoucherIdRequired);
         var context = await LoadContextAsync(request, cancellationToken);
+        var requestHash = PurchaseFingerprint.ForRedemption(context.Input, voucherId);
 
         // Idempotência (US-07.3, cenário 5) e um voucher por compra (cenário 4), antes de qualquer gravação.
         if (context.Existing is not null)
         {
-            return context.Existing.VoucherId == voucherId
-                ? Map(context.Existing, context.UtcNow)
-                : throw Refused(RedemptionRefusal.TransactionAlreadyRedeemed, null);
+            return Replay(context.Existing, voucherId, requestHash, context);
         }
 
         var voucher = await RequireVoucherAsync(voucherId, context.Input.Document, cancellationToken);
@@ -83,9 +82,7 @@ public class RedemptionService(
 
                 if (settled is not null)
                 {
-                    return settled.VoucherId == voucherId
-                        ? Map(settled, context.UtcNow)
-                        : throw Refused(RedemptionRefusal.TransactionAlreadyRedeemed, null);
+                    return Replay(settled, voucherId, requestHash, context);
                 }
 
                 await RegisterRefusalAsync(voucher, refusal, context, cancellationToken);
@@ -105,6 +102,7 @@ public class RedemptionService(
                         VoucherId = voucher.Id,
                         CampaignId = voucher.CampaignId,
                         TransactionId = context.Input.TransactionId,
+                        RequestHash = requestHash,
                         CustomerDocument = context.Input.Document,
                         EstablishmentId = context.Store.Id,
                         Channel = context.Input.Channel,
@@ -141,9 +139,7 @@ public class RedemptionService(
 
             if (raced is not null)
             {
-                return raced.VoucherId == voucherId
-                    ? Map(raced, context.UtcNow)
-                    : throw Refused(RedemptionRefusal.TransactionAlreadyRedeemed, null);
+                return Replay(raced, voucherId, requestHash, context);
             }
 
             voucher = await RequireVoucherAsync(voucherId, context.Input.Document, cancellationToken);
@@ -152,9 +148,7 @@ public class RedemptionService(
         var replayed = await redemptions.FindByTransactionAsync(app.NetworkId, context.Input.TransactionId, cancellationToken)
             ?? throw new InvalidOperationException("O resgate não convergiu depois de duas tentativas.");
 
-        return replayed.VoucherId == voucherId
-            ? Map(replayed, context.UtcNow)
-            : throw Refused(RedemptionRefusal.TransactionAlreadyRedeemed, null);
+        return Replay(replayed, voucherId, requestHash, context);
     }
 
     public async Task<RedemptionResponse> ReverseAsync(Guid redemptionId, CancellationToken cancellationToken)
@@ -230,6 +224,22 @@ public class RedemptionService(
     private async Task<Redemption> RequireRedemptionAsync(Guid redemptionId, CancellationToken cancellationToken) =>
         await redemptions.FindByIdAsync(redemptionId, app.NetworkId, cancellationToken)
             ?? throw new ResourceNotFoundException(RedemptionErrors.RedemptionNotFoundMessage);
+
+    /// <summary>
+    /// Repetição da transação (US-07.3, cenários 4 e 5): outro voucher na mesma compra é recusado; com o mesmo voucher, devolve o
+    /// resgate original, só com o mesmo pedido (spec GH-097, SEC-23).
+    /// </summary>
+    private RedemptionResponse Replay(Redemption existing, Guid voucherId, string requestHash, PurchaseContext context)
+    {
+        if (existing.VoucherId != voucherId)
+        {
+            throw Refused(RedemptionRefusal.TransactionAlreadyRedeemed, null);
+        }
+
+        PurchaseFingerprint.EnsureSame(existing.RequestHash, requestHash);
+
+        return Map(existing, context.UtcNow);
+    }
 
     private static BusinessRuleException Refused(RedemptionRefusal refusal, Voucher? voucher) =>
         new(RedemptionErrors.CodeOf(refusal), Detail(refusal, voucher), new Dictionary<string, object?> { ["reason"] = refusal.ToString() });

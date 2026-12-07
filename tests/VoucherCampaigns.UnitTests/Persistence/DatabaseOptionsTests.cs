@@ -32,6 +32,20 @@ public class DatabaseOptionsTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
+    public void Validate_WithoutProvider_AsksForTheEnvironmentVariables(string provider)
+    {
+        // Sem padrão fora de Development (spec GH-071, ARQ-03): a mensagem diz o que definir.
+        var options = new DatabaseOptions { Provider = provider, ConnectionString = string.Empty };
+
+        var exception = Assert.Throws<InvalidOperationException>(options.Validate);
+
+        Assert.Contains("Database__Provider", exception.Message);
+        Assert.Contains("Database__ConnectionString", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
     public void Validate_ThrowsWhenConnectionStringIsEmpty(string connectionString)
     {
         var options = new DatabaseOptions { Provider = "Sqlite", ConnectionString = connectionString };
