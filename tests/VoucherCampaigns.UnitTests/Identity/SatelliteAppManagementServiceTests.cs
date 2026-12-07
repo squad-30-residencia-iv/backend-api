@@ -65,7 +65,6 @@ public class SatelliteAppManagementServiceTests : IDisposable
         Assert.Equal("pdv-001", response.App.ClientId);
         Assert.Equal(_networkId, response.App.NetworkId);
         Assert.True(response.App.IsActive);
-        Assert.True(response.App.Active);
         Assert.Contains(SatelliteScopes.ReadCampaigns, response.App.Scopes);
         Assert.Contains(SatelliteScopes.RedeemVouchers, response.App.Scopes);
 
@@ -207,7 +206,6 @@ public class SatelliteAppManagementServiceTests : IDisposable
         var deactivated = await _service.DeactivateAsync(created.App.Id, CancellationToken.None);
 
         Assert.False(deactivated.IsActive);
-        Assert.False(deactivated.Active);
 
         var stored = await _context.SatelliteApps.FindAsync(created.App.Id);
         Assert.False(stored!.IsActive);

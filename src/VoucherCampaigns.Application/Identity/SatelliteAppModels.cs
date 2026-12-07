@@ -35,10 +35,7 @@ public record SatelliteAppItemResponse(
     Guid NetworkId,
     IReadOnlyList<string> Scopes,
     bool IsActive,
-    DateTime CreatedAt)
-{
-    public bool Active => IsActive;
-}
+    DateTime CreatedAt);
 
 /// <summary>Resposta da criação com o segredo retornado uma única vez.</summary>
 public record CreateSatelliteAppResponse(
@@ -46,8 +43,4 @@ public record CreateSatelliteAppResponse(
     string ClientSecret);
 
 /// <summary>Resposta da rotação de segredo com o novo segredo retornado uma única vez.</summary>
-public record RotateSecretResponse(
-    string ClientSecret)
-{
-    public string NewSecret => ClientSecret;
-}
+public record RotateSecretResponse(string ClientSecret);

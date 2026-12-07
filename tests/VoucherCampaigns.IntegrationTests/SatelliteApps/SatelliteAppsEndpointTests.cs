@@ -64,7 +64,6 @@ public class SatelliteAppsEndpointTests(ApiFactory factory) : IClassFixture<ApiF
         Assert.Equal("pdv-loja-1", created.App.ClientId);
         Assert.Equal(DemoDataSeeder.NetworkId, created.App.NetworkId);
         Assert.True(created.App.IsActive);
-        Assert.True(created.App.Active);
 
         // O cabeçalho Location deve apontar para a consulta
         Assert.NotNull(response.Headers.Location);
@@ -247,7 +246,6 @@ public class SatelliteAppsEndpointTests(ApiFactory factory) : IClassFixture<ApiF
         Assert.Equal(HttpStatusCode.OK, deleteResponse.StatusCode);
         var deactivated = await deleteResponse.Content.ReadFromJsonAsync<SatelliteAppItemResponse>();
         Assert.False(deactivated!.IsActive);
-        Assert.False(deactivated.Active);
 
         // Nova tentativa de obter token agora é recusada com 401
         var tokenAfter = await factory.CreateClient().PostAsJsonAsync(TokenRoute, new SatelliteTokenRequest(
@@ -268,7 +266,31 @@ public class SatelliteAppsEndpointTests(ApiFactory factory) : IClassFixture<ApiF
         Assert.Equal(HttpStatusCode.OK, patchResponse.StatusCode);
         var deactivated = await patchResponse.Content.ReadFromJsonAsync<SatelliteAppItemResponse>();
         Assert.False(deactivated!.IsActive);
-        Assert.False(deactivated.Active);
+    }
+
+    [Fact]
+    public async Task CreateAndRotate_JsonHasCanonicalFieldsOnly()
+    {
+        var client = factory.CreateClient().WithBearer(TestAuth.CreateToken(factory, Roles.Administrador));
+        var created = await client.PostAsJsonAsync(BaseRoute, new CreateSatelliteAppRequest(
+            "PDV JSON", "pdv-json-alias", DemoDataSeeder.NetworkId, [SatelliteScopes.ReadCampaigns]));
+        created.EnsureSuccessStatusCode();
+
+        using var createdDoc = await System.Text.Json.JsonDocument.ParseAsync(await created.Content.ReadAsStreamAsync());
+        var createdRoot = createdDoc.RootElement;
+        Assert.True(createdRoot.TryGetProperty("clientSecret", out _));
+        Assert.False(createdRoot.TryGetProperty("newSecret", out _));
+        var app = createdRoot.GetProperty("app");
+        Assert.True(app.TryGetProperty("isActive", out var isActive));
+        Assert.True(isActive.GetBoolean());
+        Assert.False(app.TryGetProperty("active", out _));
+
+        var id = app.GetProperty("id").GetGuid();
+        var rotated = await client.PostAsync($"{BaseRoute}/{id}/rotate-secret", null);
+        rotated.EnsureSuccessStatusCode();
+        using var rotatedDoc = await System.Text.Json.JsonDocument.ParseAsync(await rotated.Content.ReadAsStreamAsync());
+        Assert.True(rotatedDoc.RootElement.TryGetProperty("clientSecret", out _));
+        Assert.False(rotatedDoc.RootElement.TryGetProperty("newSecret", out _));
     }
 
     [Fact]

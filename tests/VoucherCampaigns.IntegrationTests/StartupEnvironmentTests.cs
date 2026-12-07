@@ -12,7 +12,9 @@ public class StartupEnvironmentTests
     {
         ["Auth:Jwt:SigningKey"] = "chave-de-teste-com-mais-de-trinta-e-dois-caracteres",
         // Chave própria do satélite fora de Development (spec GH-080, SEC-20).
-        ["Auth:Satellite:SigningKey"] = "chave-de-satelite-de-teste-com-mais-de-trinta-e-dois"
+        ["Auth:Satellite:SigningKey"] = "chave-de-satelite-de-teste-com-mais-de-trinta-e-dois",
+        // Fora de Development AllowedHosts não pode ser "*" (spec GH-081).
+        ["AllowedHosts"] = "localhost",
     };
 
     [Fact]
