@@ -4,10 +4,23 @@ title = "voucher-campaigns"
 [extend]
 useDefault = true
 
-# Os valores de src/VoucherCampaigns.Api/appsettings.Development.json (chave JWT, segredo do pdv-demo e senhas
-# de Auth:MockUsers) são de demonstração: levam o marcador "nao-usar-em-producao", a API recusa o marcador fora de
-# Development (Program.cs e ProductionHardeningExtensions) e o arquivo não vai para o publish nem para a imagem.
-# Remova esta exceção se o time decidir tirar esses valores do repositório.
+# Marcadores e exemplos do repositório: a API recusa "nao-usar-em-producao" fora de Development,
+# appsettings.Development.json não vai para o publish nem para a imagem, e o restante é JWT
+# truncado de spec/PDV, placeholder do .env.example ou segredo inválido de teste.
+# Remova uma entrada se o time passar a guardar valor real nesse caminho.
 [allowlist]
-description = "Segredos de demonstração de Development"
-paths = ['''src/VoucherCampaigns\.Api/appsettings\.Development\.json''']
+description = "Segredos de demonstração (Development, exemplos e testes)"
+paths = [
+  '''src/VoucherCampaigns\.Api/appsettings\.Development\.json''',
+  '''^\.env\.example$''',
+  '''^docs/integracao-pdv\.md$''',
+  '''^docs/specs/completed/US-02\.5-validar-escopo-de-atuacao\.md$''',
+  '''^tests/VoucherCampaigns\.IntegrationTests/SatelliteApps/SatelliteTokenRateLimitEndpointTests\.cs$''',
+]
+regexes = [
+  '''nao-usar-em-producao''',
+  '''troque-por-um-segredo-aleatorio''',
+  '''troque-por-uma-chave-aleatoria''',
+  '''segredo-errado-12345678901234567890123456789012''',
+  '''eyJhbGciOiJIUzI1NiIs''',
+]
