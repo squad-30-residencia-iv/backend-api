@@ -37,7 +37,4 @@ O bloqueio por `clientId` + IP em `POST /api/v1/satellite/token` agora é persis
 
 ## 5. F-25: MSW no portal (repositório do frontend)
 
-- Carregar o MSW por import dinâmico só quando `import.meta.env.DEV` e uma flag explícita estiverem ligados.
-- Excluir `mockServiceWorker.js` do build de produção.
-- Senhas dos mocks diferentes das de `Auth:MockUsers` e de qualquer ambiente real.
-- No CI do portal, falhar se o bundle de produção contiver `msw` ou as senhas dos mocks.
+Feito na US-044: import dinâmico só com `DEV` + `VITE_USE_MOCK`, `mockServiceWorker.js` apagado do `dist`, `npm run check:prod-bundle` no CI. Senhas dos mocks (`@portal.dev`) distintas de `Auth:MockUsers`.

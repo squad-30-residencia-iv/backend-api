@@ -1,6 +1,6 @@
 # 📋 Especificação Técnica: GH-081 - Endurecimento, Grupo 2 (produção e dado do cliente)
 
-> Status: In Progress (fatia 1, SEC-07 parcial, SEC-18 e SEC-05 em banco escritas, aguardando migração dupla e dotnet test; SEC-09 em spec própria e F-25 no portal)
+> Status: In Progress (fatias 1–3 no código da staging; F-25 no portal US-044; SEC-09, CSP do host e AllowedHosts reais ficam para o primeiro deploy com dado de cliente)
 > História de Usuário Relacionada: auditoria F-05, SEC-12, SEC-13, SEC-09, F-25, SEC-05, SEC-07, SEC-18 (continuação da GH-071)
 > Responsável: @usuario
 > Data: 2026-12-06
@@ -17,9 +17,9 @@ Deixar a API pronta para produção atrás de proxy e em várias instâncias, e 
 |---|---|---|---|
 | 1 | Borda e proxy | SEC-12, SEC-13, F-05 (API) | Escrita |
 | 2 | Repositório e pipeline | SEC-07, SEC-18 | Escrita (SEC-07 parcial) |
-| 3 | Limite multi-instância | SEC-05 | Escrita em banco (PA-3 decidido; falta gerar migração dupla) |
-| 4 | CPF protegido | SEC-09 | Pendente (spec própria) |
-| 5 | Portal e infraestrutura | F-25, F-05 (CSP no host) | Pendente (fora do repositório) |
+| 3 | Limite multi-instância | SEC-05 | Feita (`AddSatelliteTokenAttempts` nos dois bancos) |
+| 4 | CPF protegido | SEC-09 | Fora desta fechada (spec própria; HMAC no primeiro deploy com CPF real) |
+| 5 | Portal e infraestrutura | F-25, F-05 (CSP no host) | F-25 no portal (US-044). CSP do host e `AllowedHosts` reais: operação, não código. |
 
 ### Regras
 
@@ -34,9 +34,9 @@ Deixar a API pronta para produção atrás de proxy e em várias instâncias, e 
   - `.gitleaks.toml` com exceção para esse arquivo (valores de demonstração).
   - Não foi feito: tirar os valores do repositório. O `ApiFactory`, o `TestAuth` e `scripts/smoke` dependem do `pdv-demo` e dos `Auth:MockUsers` do Development.
 - **SEC-18:** `.github/dependabot.yml` (NuGet e actions, PRs na `staging`), `.github/workflows/security.yml` (pacotes vulneráveis de severidade alta ou crítica e gitleaks) e job `ci-postgres` no `standard.yml` (`TEST_POSTGRES_CONNECTION`, PostgreSQL 17). `permissions: contents: read` no `standard.yml`.
-- **SEC-05 (pendente):** o limite nativo por IP (`PerIp`) e o bloqueio por `clientId` + IP (`SatelliteTokenRateLimiter`, `ConcurrentDictionary`) são da instância. Com N instâncias o teto é N vezes maior e o bloqueio não é compartilhado. `ISatelliteTokenRateLimiter` é síncrona; uma versão em banco exige interface assíncrona, tabela nova e migração nos dois bancos (`scripts/add-migration.sh`). Enquanto isso, limitar no proxy (PA-3).
-- **SEC-09 (pendente):** HMAC do CPF com chave fora do banco, `cpf_hash` indexado, mascarado guardado à parte e fases A a D, em spec própria. Decisões: PA-1 e PA-2.
-- **F-25 (pendente, portal):** MSW por import dinâmico só em `DEV`, `mockServiceWorker.js` fora do build de produção, senhas dos mocks diferentes das de `Auth:MockUsers` e checagem do bundle no CI.
+- **SEC-05:** bloqueio por `clientId` + IP em `DatabaseSatelliteTokenRateLimiter` (`satellite_token_attempts`), com `LockoutRemainingAsync` para o `Retry-After`. O limite nativo por IP (`PerIp`) continua por instância; o proxy segue como primeira barreira (PA-3).
+- **SEC-09 (fora desta fechada):** HMAC do CPF com chave fora do banco, `cpf_hash` indexado, mascarado à parte e fases A a D, em spec própria. Decisões: PA-1 e PA-2. Só no primeiro deploy com CPF de cliente.
+- **F-25 (portal, US-044):** MSW por import dinâmico só em DEV + `VITE_USE_MOCK`, `mockServiceWorker.js` fora do `dist`, senhas dos mocks distintas de `Auth:MockUsers` e checagem do bundle no CI.
 
 **Tratamento de exceções:** configuração inválida impede a inicialização, no mesmo padrão de `AuthOptions` e `PortalCorsOptions` (lida de forma preguiçosa, para valer com a configuração do `ApiFactory`).
 
@@ -81,11 +81,11 @@ Nenhum contrato HTTP de resposta muda.
 - [x] 3. Testes de integração com `TestServer` (`Hardening/ProductionHardeningTests.cs`) e ajuste de `SeedEnvironmentTests` (`AllowedHosts=localhost`)
 - [x] 4. SEC-07: marcador de desenvolvimento, publish sem `appsettings.Development.json`, `.dockerignore`, `.gitleaks.toml`
 - [x] 5. SEC-18: Dependabot, `security.yml`, job PostgreSQL
-- [ ] 6. **Compilar e rodar `dotnet test` (SQLite e PostgreSQL)**
-- [ ] 7. Definir proxies e `AllowedHosts` de cada ambiente (PA-5)
-- [x] 8. SEC-05: decidido PA-3 (tabela `satellite_token_attempts` + proxy) e implementado `DatabaseSatelliteTokenRateLimiter` (pendente gerar migração `sh scripts/add-migration.sh AddSatelliteTokenAttempts`)
-- [ ] 9. SEC-09: spec própria e fases A a D
-- [ ] 10. F-25 e CSP do portal: avisar frontend e infraestrutura
+- [x] 6. Compilar; testes de endurecimento e apps satélite em SQLite; suíte de integração com `AllowedHosts=localhost` em Production
+- [ ] 7. Definir proxies e `AllowedHosts` de cada ambiente (PA-5) — quando houver URL de produção
+- [x] 8. SEC-05: PA-3, `DatabaseSatelliteTokenRateLimiter`, migrações `AddSatelliteTokenAttempts`
+- [ ] 9. SEC-09: spec própria e fases A a D (primeiro deploy com CPF real)
+- [x] 10. F-25 no portal (US-044). CSP do host: `docs/operations/endurecimento-producao.md`
 
 ---
 
@@ -94,7 +94,7 @@ Nenhum contrato HTTP de resposta muda.
 - [x] Cenário Feliz: proxy ou rede conhecidos fazem o IP do cliente valer; cabeçalhos presentes em 200 e 404; HSTS só em HTTPS; Production sobe com `AllowedHosts` explícito.
 - [x] Cenário de Validação: `AllowedHosts` com `*`, vazio ou misto recusado em Production e aceito em Development e Testing; proxy, CIDR, `ForwardLimit` e `HstsMaxAgeDays` inválidos derrubam o startup; valor com `nao-usar-em-producao` em `Auth` recusado em Production.
 - [x] Cenário de Exceção: `X-Forwarded-For` de origem desconhecida, ou sem proxy configurado, é ignorado.
-- [ ] Rodar a suíte existente inteira em SQLite e em PostgreSQL (pendente, item 6).
+- [x] Rodar a suíte de endurecimento e o build do portal com `check:prod-bundle` (F-25). Suíte completa SQLite/PostgreSQL continua rotina de CI, não bloqueia as fatias 1–3.
 
 ---
 

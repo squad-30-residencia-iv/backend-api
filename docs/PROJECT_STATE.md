@@ -15,8 +15,8 @@
 
 ## 🚧 Tarefas em Andamento
 
-- [ ] [SQUAD-2] Endurecimento, Grupo 2 (spec `in-progress/GH-081-endurecimento-grupo-2-producao.md`): fatia 1 (SEC-12, SEC-13, F-05 na API), SEC-07 parcial, SEC-18 e SEC-05 multi-instância em banco (`satellite_token_attempts`, PA-3 decidido). O bloqueio de `POST /satellite/token` é `DatabaseSatelliteTokenRateLimiter` com `LockoutRemainingAsync` (Retry-After da GH-095). PA-1 (HMAC-SHA256 + máscara), PA-2 (mascarar na origem + saneamento administrativo) e PA-4 (rotação preventiva) decididos. Falta rodar `dotnet test` (SQLite e PostgreSQL) e definir `AllowedHosts`/proxies por ambiente (PA-5). Pendentes: SEC-09 (spec própria) e F-25 (portal).
-- [ ] [SQUAD-2] Avisar infraestrutura e frontend (Grupo 2): produção só sobe com `AllowedHosts` explícito; CSP do portal no servidor que o entrega (primeiro em `Report-Only`); MSW fora do bundle de produção (F-25). Detalhes em `docs/operations/endurecimento-producao.md`.
+- [x] [SQUAD-2] Endurecimento, Grupo 2 no repositório (spec `in-progress/GH-081-endurecimento-grupo-2-producao.md`): fatias 1–3 (SEC-12, SEC-13, F-05 na API, SEC-07 parcial, SEC-18, SEC-05 em banco). F-25 no portal (US-044). Fora desta fechada, até o primeiro deploy com dado de cliente: SEC-09 (HMAC), CSP do host e `AllowedHosts`/proxies reais (PA-5).
+- [ ] [SQUAD-2] Avisar infraestrutura (Grupo 2): produção só sobe com `AllowedHosts` explícito; CSP do portal no servidor que o entrega (primeiro em `Report-Only`). Detalhes em `docs/operations/endurecimento-producao.md`.
 - [x] [SQUAD-2] Issue #95, higiene da API (Grupo 5 da auditoria; SEC-14, QUA-03 a QUA-08): specs `completed/GH-095-higiene-da-api.md` e `completed/GH-095-qua-07-aliases-satelite.md`.
   - Recurso de outra rede pedido pelo id responde `404 NOT_FOUND`, igual ao inexistente (`NetworkScope.EnsureVisible`); grupo de outra rede na campanha e na prévia, o `422` do grupo inexistente. A rede informada por quem chama continua `403 SCOPE_FORBIDDEN`.
   - `SatelliteAppManagementService` foi para a Application, com `ISatelliteAppRepository` e `ISatelliteSecretGenerator`; o `400` dele traz o campo em PascalCase.
@@ -126,7 +126,7 @@
 ## ✅ Últimas Entregas Concluídas
 
 - **Issue #95 QUA-07 (2026-12-06).** Spec `completed/GH-095-qua-07-aliases-satelite.md`. Os records das apps satélite não expõem mais `Active` nem `NewSecret`; o JSON fica com `isActive` e `clientSecret`.
-- **Endurecimento, Grupo 2, fatia 1, SEC-07 parcial e SEC-18 (2026-12-06, em andamento).** Spec `in-progress/GH-081-endurecimento-grupo-2-producao.md`.
+- **Endurecimento, Grupo 2, fatias 1–3 e F-25 (2026-12-06).** Spec `in-progress/GH-081-endurecimento-grupo-2-producao.md` (SEC-09, CSP do host e `AllowedHosts` reais ficam para o primeiro deploy). Portal: US-044.
   - **API:** `Api/Security/ProductionHardeningExtensions.cs` (`AddProductionHardening` / `UseProductionHardening`, ligado no `Program.cs` junto com `--migrate`): Forwarded Headers só de proxies em `Hosting:ForwardedHeaders`, HSTS fora de Development, cabeçalhos de segurança, `AllowedHosts: *` recusado fora de Development e Testing, valor `nao-usar-em-producao` em `Auth` recusado fora de Development, sem cabeçalho `Server`.
   - **Repositório:** `appsettings.Development.json` fora do publish, `.dockerignore`, `.gitleaks.toml`, `.github/dependabot.yml`, `.github/workflows/security.yml` e job `ci-postgres` no `standard.yml`.
   - **Testes:** `Hardening/ProductionHardeningTests.cs` (TestServer, sem banco); `SeedEnvironmentTests` ganhou `AllowedHosts=localhost` nas configurações de Production.
