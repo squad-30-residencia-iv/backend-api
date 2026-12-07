@@ -1,6 +1,6 @@
 # Endurecimento de produção (Grupo 2): operação
 
-Spec: `docs/specs/in-progress/GH-081-endurecimento-grupo-2-producao.md`.
+Spec: `docs/specs/completed/GH-081-endurecimento-grupo-2-producao.md`.
 
 ## 1. Configuração por ambiente
 

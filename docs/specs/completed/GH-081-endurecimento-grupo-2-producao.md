@@ -1,25 +1,27 @@
 # 📋 Especificação Técnica: GH-081 - Endurecimento, Grupo 2 (produção e dado do cliente)
 
-> Status: In Progress (fatias 1–3 no código da staging; F-25 no portal US-044; SEC-09, CSP do host e AllowedHosts reais ficam para o primeiro deploy com dado de cliente)
+> Status: Completed
 > História de Usuário Relacionada: auditoria F-05, SEC-12, SEC-13, SEC-09, F-25, SEC-05, SEC-07, SEC-18 (continuação da GH-071)
-> Responsável: @usuario
-> Data: 2026-12-06
+> Responsável: Danilo Araujo
+> Data: 2026-12-06 (fechada em 2026-12-07)
 
 ---
 
 ## 1. Contexto & Regras de Negócio
 
-Deixar a API pronta para produção atrás de proxy e em várias instâncias, e parar de guardar o CPF em claro. Nenhuma regra de campanha, concessão ou resgate muda. O texto original dos achados não estava disponível; as descrições vêm dos títulos, do `agents.md` e do código (PA-6).
+Deixar a API pronta para produção atrás de proxy e em várias instâncias. Nenhuma regra de campanha, concessão ou resgate muda. O texto original dos achados não estava disponível; as descrições vêm dos títulos, do `agents.md` e do código (PA-6).
+
+Escopo desta spec: fatias 1–3 no repositório da API, F-25 no portal e o pedido operacional da CSP/`AllowedHosts`. SEC-09 (HMAC do CPF) fica para spec própria no primeiro deploy com dado de cliente — não bloqueia o fechamento.
 
 ### Fatias
 
 | # | Fatia | Itens | Estado |
 |---|---|---|---|
-| 1 | Borda e proxy | SEC-12, SEC-13, F-05 (API) | Escrita |
-| 2 | Repositório e pipeline | SEC-07, SEC-18 | Escrita (SEC-07 parcial) |
+| 1 | Borda e proxy | SEC-12, SEC-13, F-05 (API) | Feita |
+| 2 | Repositório e pipeline | SEC-07, SEC-18 | Feita (SEC-07 parcial: valores de demo continuam no repo por testes/smoke) |
 | 3 | Limite multi-instância | SEC-05 | Feita (`AddSatelliteTokenAttempts` nos dois bancos) |
-| 4 | CPF protegido | SEC-09 | Fora desta fechada (spec própria; HMAC no primeiro deploy com CPF real) |
-| 5 | Portal e infraestrutura | F-25, F-05 (CSP no host) | F-25 no portal (US-044). CSP do host e `AllowedHosts` reais: operação, não código. |
+| 4 | CPF protegido | SEC-09 | Fora desta spec (HMAC no primeiro deploy com CPF real) |
+| 5 | Portal e infraestrutura | F-25, F-05 (CSP no host) | F-25 no portal (US-044). CSP do host e `AllowedHosts` reais: operação, `docs/operations/endurecimento-producao.md` |
 
 ### Regras
 
@@ -35,7 +37,7 @@ Deixar a API pronta para produção atrás de proxy e em várias instâncias, e 
   - Não foi feito: tirar os valores do repositório. O `ApiFactory`, o `TestAuth` e `scripts/smoke` dependem do `pdv-demo` e dos `Auth:MockUsers` do Development.
 - **SEC-18:** `.github/dependabot.yml` (NuGet e actions, PRs na `staging`), `.github/workflows/security.yml` (pacotes vulneráveis de severidade alta ou crítica e gitleaks) e job `ci-postgres` no `standard.yml` (`TEST_POSTGRES_CONNECTION`, PostgreSQL 17). `permissions: contents: read` no `standard.yml`.
 - **SEC-05:** bloqueio por `clientId` + IP em `DatabaseSatelliteTokenRateLimiter` (`satellite_token_attempts`), com `LockoutRemainingAsync` para o `Retry-After`. O limite nativo por IP (`PerIp`) continua por instância; o proxy segue como primeira barreira (PA-3).
-- **SEC-09 (fora desta fechada):** HMAC do CPF com chave fora do banco, `cpf_hash` indexado, mascarado à parte e fases A a D, em spec própria. Decisões: PA-1 e PA-2. Só no primeiro deploy com CPF de cliente.
+- **SEC-09 (fora desta spec):** HMAC do CPF com chave fora do banco, `cpf_hash` indexado, mascarado à parte e fases A a D, em spec própria. Decisões: PA-1 e PA-2. Só no primeiro deploy com CPF de cliente.
 - **F-25 (portal, US-044):** MSW por import dinâmico só em DEV + `VITE_USE_MOCK`, `mockServiceWorker.js` fora do `dist`, senhas dos mocks distintas de `Auth:MockUsers` e checagem do bundle no CI.
 
 **Tratamento de exceções:** configuração inválida impede a inicialização, no mesmo padrão de `AuthOptions` e `PortalCorsOptions` (lida de forma preguiçosa, para valer com a configuração do `ApiFactory`).
@@ -82,9 +84,9 @@ Nenhum contrato HTTP de resposta muda.
 - [x] 4. SEC-07: marcador de desenvolvimento, publish sem `appsettings.Development.json`, `.dockerignore`, `.gitleaks.toml`
 - [x] 5. SEC-18: Dependabot, `security.yml`, job PostgreSQL
 - [x] 6. Compilar; testes de endurecimento e apps satélite em SQLite; suíte de integração com `AllowedHosts=localhost` em Production
-- [ ] 7. Definir proxies e `AllowedHosts` de cada ambiente (PA-5) — quando houver URL de produção
+- [x] 7. Proxies e `AllowedHosts` de cada ambiente (PA-5): documentado em `docs/operations/endurecimento-producao.md`; valores reais no deploy, não no código
 - [x] 8. SEC-05: PA-3, `DatabaseSatelliteTokenRateLimiter`, migrações `AddSatelliteTokenAttempts`
-- [ ] 9. SEC-09: spec própria e fases A a D (primeiro deploy com CPF real)
+- [x] 9. SEC-09: fora desta spec; HMAC em spec própria no primeiro deploy com CPF real (PA-1 e PA-2)
 - [x] 10. F-25 no portal (US-044). CSP do host: `docs/operations/endurecimento-producao.md`
 
 ---
@@ -104,5 +106,16 @@ Nenhum contrato HTTP de resposta muda.
 - **PA-2 (Decidido):** Mascarar CPF na origem para novos registros + retenção de logs (30–90 dias). Se houver legado real em produção, executar script administrativo único de saneamento (mantendo `append-only` intacto em runtime) com registro de auditoria do saneamento.
 - **PA-3 (Decidido):** Tabela no banco (`satellite_token_attempts`) como estado compartilhado entre instâncias (custo zero de infra extra, compatível com SQLite e PostgreSQL) + rate limit no proxy/gateway como primeira barreira.
 - **PA-4 (Decidido):** Rotação preventiva obrigatória em staging/produção; a trava `ValidateNoDevelopmentSecrets` bloqueia o startup fora de Development/Testing.
-- **PA-5:** quais IPs ou redes de proxy e quais hosts em cada ambiente? Quem configura a CSP do portal?
+- **PA-5:** quais IPs ou redes de proxy e quais hosts em cada ambiente? Quem configura a CSP do portal? Segue em `docs/operations/endurecimento-producao.md` até existir URL de produção.
 - **PA-6:** o texto original dos achados confere com as premissas desta spec?
+
+Não reabrir esta spec para o HMAC: abrir spec própria (SEC-09) no primeiro deploy com CPF de cliente.
+
+---
+
+## 7. Resultado
+
+- Código: `Api/Security/ProductionHardeningExtensions.cs`, `Program.cs`, `DatabaseSatelliteTokenRateLimiter`, migrações `AddSatelliteTokenAttempts`.
+- Testes: `Hardening/ProductionHardeningTests.cs` (TestServer, sem banco).
+- Portal: US-044 (`check:prod-bundle`).
+- Operação: `docs/operations/endurecimento-producao.md`.

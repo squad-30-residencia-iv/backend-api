@@ -8,15 +8,16 @@
 
 - **Sprint:** Sprint 1
 - **Foco:** a `main` e a `staging` estavam iguais desde 2026-11-20 (PR #64). A `staging` local ganhou grupos de clientes (GH-072, `d493767`), a emissão do lote (GH-079) e o contexto limpo depois do conflito de gravação (issue #71, QUA-02). O job gera os vouchers no início da vigência; campanha com grupo sai do motor do PDV. No conflito de índice único, a concessão e o resgate limpam o contexto antes da gravação seguinte. Na `main` continuam EP-01, escopo e ciclo (#46), cadastros, motor (#45), satélite (GH-028), resgate (#49), EP-03 (#50, #65), público restrito (#47), cancelamento (#61), GH-066, #68, #70 e endurecimento fatia 1 (#71). Próximo no backend: fatias seguintes do endurecimento (#71), edição após o vigor (US-01.7) e os pontos em aberto do cancelamento (#62) e do motor (#57). As decisões D1 a D9 estão aceitas (`docs/ROADMAP.md`, 2.5).
-- **Última atualização:** 2026-12-06 (Grupo 1: GH-080 cookie/logout, GH-082 SEC-10/22; issue #95 QUA-07; GH-081).
+- **Última atualização:** 2026-12-07 (GH-081 Grupo 2 fechada; HMAC/CSP/hosts reais ficam para o deploy).
 - **Leitura da memória (2026-11-08):** o `docs/ROADMAP.md` foi alinhado a este arquivo. O modelo de condições em vigor é o da US-01.4.
 
 ---
 
 ## 🚧 Tarefas em Andamento
 
-- [x] [SQUAD-2] Endurecimento, Grupo 2 no repositório (spec `in-progress/GH-081-endurecimento-grupo-2-producao.md`): fatias 1–3 (SEC-12, SEC-13, F-05 na API, SEC-07 parcial, SEC-18, SEC-05 em banco). F-25 no portal (US-044). Fora desta fechada, até o primeiro deploy com dado de cliente: SEC-09 (HMAC), CSP do host e `AllowedHosts`/proxies reais (PA-5).
-- [ ] [SQUAD-2] Avisar infraestrutura (Grupo 2): produção só sobe com `AllowedHosts` explícito; CSP do portal no servidor que o entrega (primeiro em `Report-Only`). Detalhes em `docs/operations/endurecimento-producao.md`.
+- [x] [SQUAD-2] Endurecimento, Grupo 2 (spec `completed/GH-081-endurecimento-grupo-2-producao.md`): fatias 1–3 (SEC-12, SEC-13, F-05 na API, SEC-07 parcial, SEC-18, SEC-05 em banco). F-25 no portal (US-044).
+- [ ] [SQUAD-2] Avisar infraestrutura (Grupo 2 / PA-5): produção só sobe com `AllowedHosts` explícito; CSP do portal no servidor que o entrega (primeiro em `Report-Only`). Detalhes em `docs/operations/endurecimento-producao.md`.
+- [ ] [SQUAD-2] SEC-09 (HMAC do CPF): spec própria no primeiro deploy com dado de cliente. Decisões PA-1 e PA-2 da GH-081.
 - [x] [SQUAD-2] Issue #95, higiene da API (Grupo 5 da auditoria; SEC-14, QUA-03 a QUA-08): specs `completed/GH-095-higiene-da-api.md` e `completed/GH-095-qua-07-aliases-satelite.md`.
   - Recurso de outra rede pedido pelo id responde `404 NOT_FOUND`, igual ao inexistente (`NetworkScope.EnsureVisible`); grupo de outra rede na campanha e na prévia, o `422` do grupo inexistente. A rede informada por quem chama continua `403 SCOPE_FORBIDDEN`.
   - `SatelliteAppManagementService` foi para a Application, com `ISatelliteAppRepository` e `ISatelliteSecretGenerator`; o `400` dele traz o campo em PascalCase.
@@ -34,7 +35,7 @@
 - [ ] [SQUAD-2] Avisar o PDV: `Retry-After` no `429 SATELLITE_TOKEN_RATE_LIMIT_EXCEEDED`; da GH-097, a `GET` com CPF na URL saiu, o `422 TRANSACTION_PAYLOAD_MISMATCH` e a paginação da busca de vouchers (tudo já no `docs/integracao-pdv.md`).
 - [x] [SQUAD-2] Issue #71, superfície HTTP e deploy (fatia 3 da fila da auditoria alinhada em 2026-11-30): spec `completed/GH-071-superficie-http-e-deploy.md`. SEC-19, SEC-17, ARQ-02, ARQ-03 e o resto da SEC-21.
 - [ ] [SQUAD-2] Avisar o squad (issue #71, fatia 3): o PostgreSQL do `docker compose` foi para `127.0.0.1:5433` (recriar o contêiner com `docker compose up -d`, trocar a porta no `.env` e no `TEST_POSTGRES_CONNECTION`); o `.env` só é lido da raiz do repositório (pasta do `VoucherCampaigns.slnx`); fora de `Development` a API exige `Database__Provider` e `Database__ConnectionString` e não migra na subida.
-- [ ] [SQUAD-2] Deploy (quando houver pipeline): rodar `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run <imagem> --migrate`) antes de subir a versão nova. SEC-13 (`AllowedHosts`) e SEC-12 (HSTS e `ForwardedHeaders`) entram na GH-081; o SEC-14 foi feito na GH-095.
+- [ ] [SQUAD-2] Deploy (quando houver pipeline): rodar `dotnet VoucherCampaigns.Api.dll --migrate` (ou `docker run <imagem> --migrate`) antes de subir a versão nova. SEC-13 e SEC-12 estão na GH-081 (`completed/`); o SEC-14 foi feito na GH-095.
 - [x] [SQUAD-2] GH-079, lote na lista de vigentes do PDV: spec `completed/GH-079-lote-na-lista-de-vigentes.md`. `GET /satellite/campaigns` voltou a listar a campanha em lote (a consulta do motor a excluía), com `batch: true` e sem `requiredAttributes` nem `historyWindows`.
 - [ ] [SQUAD-2] Avisar o PDV: `GET /satellite/campaigns` ganhou `batch` (verdadeiro na campanha em lote, que não concede na compra). Guia em `docs/integracao-pdv.md` (PR #86).
 - [x] [SQUAD-2] Issue #71, QUA-01 e PERF-04 (fatia 4 da fila da auditoria): spec `completed/GH-071-cadastro-de-app-e-codigo-de-produto.md`.
@@ -128,7 +129,7 @@
 
 - **Grupo 1, sessão (2026-12-06).** Specs `completed/GH-080-sessao-cookie-logout-chave-satelite.md` e `completed/GH-082-timing-e-log-de-login.md`. Cookie `vc_session`, logout com `jti`, SEC-10 (PBKDF2 dummy) e SEC-22 (logs). Portal: US-045.
 - **Issue #95 QUA-07 (2026-12-06).** Spec `completed/GH-095-qua-07-aliases-satelite.md`. Os records das apps satélite não expõem mais `Active` nem `NewSecret`; o JSON fica com `isActive` e `clientSecret`.
-- **Endurecimento, Grupo 2, fatias 1–3 e F-25 (2026-12-06).** Spec `in-progress/GH-081-endurecimento-grupo-2-producao.md` (SEC-09, CSP do host e `AllowedHosts` reais ficam para o primeiro deploy). Portal: US-044.
+- **Endurecimento, Grupo 2 (2026-12-07).** Spec `completed/GH-081-endurecimento-grupo-2-producao.md`. Fatias 1–3 e F-25 no repositório; SEC-09, CSP do host e `AllowedHosts` reais ficam para o primeiro deploy. Portal: US-044.
   - **API:** `Api/Security/ProductionHardeningExtensions.cs` (`AddProductionHardening` / `UseProductionHardening`, ligado no `Program.cs` junto com `--migrate`): Forwarded Headers só de proxies em `Hosting:ForwardedHeaders`, HSTS fora de Development, cabeçalhos de segurança, `AllowedHosts: *` recusado fora de Development e Testing, valor `nao-usar-em-producao` em `Auth` recusado fora de Development, sem cabeçalho `Server`.
   - **Repositório:** `appsettings.Development.json` fora do publish, `.dockerignore`, `.gitleaks.toml`, `.github/dependabot.yml`, `.github/workflows/security.yml` e job `ci-postgres` no `standard.yml`.
   - **Testes:** `Hardening/ProductionHardeningTests.cs` (TestServer, sem banco); `SeedEnvironmentTests` ganhou `AllowedHosts=localhost` nas configurações de Production.
